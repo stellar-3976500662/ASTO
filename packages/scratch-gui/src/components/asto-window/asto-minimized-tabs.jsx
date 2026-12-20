@@ -40,8 +40,10 @@ class AstoMinimizedTabs extends React.Component {
                         title={`恢复：${w.title}`}
                         onClick={() => restoreMinimized(w.id)}
                     >
-                        <span className={styles.tabIcon}>▢</span>
-                        <span className={styles.tabLabel}>{w.title}</span>
+                        <span className={styles.tabIcon}>
+                            {w.icon || <span className={styles.tabIconFallback}>▢</span>}
+                        </span>
+                        <span className={styles.tabLabel}>{w.title || '弹窗'}</span>
                     </button>
                 ))}
             </React.Fragment>

@@ -534,10 +534,12 @@ class AstoMusicBox extends React.Component {
         const snap = this.state.snap;
         return (
             <div className={styles.root}>
-                {snap && snap.playing ? this.renderIsland(snap) : null}
+                {/* 只要选中过歌就显示（暂停也显示），否则暂停时整块消失，判断就错乱了 */}
+                {snap && snap.current ? this.renderIsland(snap) : null}
                 {this.state.open ? (
                     <AstoWindow
-                        title={<span className={styles.titleWrap}><DiscIcon size={16} /> 音乐盒</span>}
+                        title="音乐盒"
+                        icon={<DiscIcon size={16} />}
                         initialWidth={880}
                         initialHeight={580}
                         minWidth={660}

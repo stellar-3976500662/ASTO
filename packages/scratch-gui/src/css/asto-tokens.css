@@ -1,0 +1,25 @@
+/*
+ * ASTO 设计令牌。
+ *
+ * 全站 UI 的圆角、阴影、动效曲线、字体只在这里定义一次。
+ * 各组件 @import 本文件后直接引用，避免「这个窗口 0.75rem、那个菜单 8px、
+ * 阴影各画各的」造成视觉割裂。改一处，全局同步。
+ */
+
+/* 圆角：窗口 > 面板/控件 > 胶囊 */
+$asto-radius-window: 0.75rem;
+$asto-radius-control: 0.55rem;
+$asto-radius-pill: 999px;
+
+/* 阴影：窗口最重，菜单次之，控件不用投影 */
+$asto-shadow-window: 0 12px 40px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.14);
+$asto-shadow-menu: 0 10px 26px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.1);
+$asto-shadow-float: 0 4px 16px rgba(0, 0, 0, 0.16);
+
+/* 动效：统一减速曲线与时长，界面节奏一致 */
+$asto-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+$asto-duration-fast: 160ms;
+$asto-duration-base: 220ms;
+
+/* 字体：中文优先微软雅黑，和 Windows 原生界面同族 */
+$asto-font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;

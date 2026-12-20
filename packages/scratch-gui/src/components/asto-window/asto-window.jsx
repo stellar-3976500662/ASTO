@@ -4,6 +4,7 @@ import PropTypes from 'prop-types';
 import classNames from 'classnames';
 
 import styles from './asto-window.css';
+import WindowGlyph, {glyphKindForTitle} from '../../lib/asto-glyph.jsx';
 import {
     registerMinimized,
     unregisterMinimized,
@@ -41,7 +42,10 @@ class AstoWindow extends React.Component {
             minimizing: false,
             restoring: false,
             active: true,
-            z: AstoWindow.topZ++
+            z: AstoWindow.topZ++,
+            // 标题是 React 节点（FormattedMessage 等）时，渲染后回读文本，
+            // 供最小化标签与图标语义使用，避免一律叫「弹窗」。
+            titleText: typeof props.title === 'string' ? props.title : ''
         };
         this.activeHandle = null;
         this.currentX = typeof props.initialX === 'number' ? props.initialX : 0;
@@ -55,6 +59,7 @@ class AstoWindow extends React.Component {
         // ASTO: 舞台强制重绘的引用计数（拖拽/缩放/各类动画叠加时保证配对）
         this.motionDepth = 0;
         this.windowRef = React.createRef();
+        this.titleTextRef = React.createRef();
         // ASTO: 拖拽期间用 rAF 合帧并直接改 DOM 样式，保证跟手且不重新渲染整个弹窗内容。
         this.pendingRect = null;
         this.lastRect = null;
@@ -102,6 +107,20 @@ class AstoWindow extends React.Component {
         }
         // ASTO: 注册到活跃窗口表，用于判断顶层/非顶层视觉。
         this.activeHandle = registerActive(this.state.z, this.onActiveChange);
+        this.syncTitleText();
+    }
+
+    componentDidUpdate () {
+        this.syncTitleText();
+    }
+
+    /** 回读标题栏文本：标题为 React 节点时也能拿到可读名称 */
+    syncTitleText () {
+        const el = this.titleTextRef.current;
+        const text = el ?
+            String(el.textContent || '').trim() :
+            (typeof this.props.title === 'string' ? this.props.title : '');
+        if (text && text !== this.state.titleText) this.setState({titleText: text});
     }
 
     componentWillUnmount () {
@@ -181,7 +200,12 @@ class AstoWindow extends React.Component {
     /** 最大化/还原时给矩形变化加过渡；拖拽时不会用到，保持跟手 */
     runMotion (update) {
         const el = this.windowRef.current;
-        if (el) el.classList.add(styles.animating);
+        if (el) {
+            el.classList.add(styles.animating);
+            // 强制读一次布局，让浏览器先记住“过渡前”的位置，
+            // 否则加类和改位置的同一帧里过渡不会被触发（最大化会直接跳过去）。
+            void el.offsetWidth;
+        }
         // ASTO: 最大化/还原有矩形过渡动画，期间护住舞台 canvas
         this.setStageMotion(true);
         this.setState(update, () => {
@@ -200,8 +224,11 @@ class AstoWindow extends React.Component {
         if (!el) return;
         if ('x' in rect) this.currentX = rect.x;
         if ('y' in rect) this.currentY = rect.y;
-        // ASTO: 用 transform 移动窗口，交给合成层处理，不触发舞台 canvas 重绘。
-        el.style.transform = `translate3d(${this.currentX}px, ${this.currentY}px, 0)`;
+        // ASTO: 用 left/top 移动窗口，不用 translate3d。
+        // 本项目在云桌面/软件渲染下跑，transform 会把窗口提升成独立合成层，
+        // 舞台的 WebGL 画面与这层混合时就会出现黑块/撕裂——普通定位最稳。
+        el.style.left = `${this.currentX}px`;
+        el.style.top = `${this.currentY}px`;
         if ('w' in rect) el.style.width = `${rect.w}px`;
         if ('h' in rect) el.style.height = `${rect.h}px`;
     }
@@ -341,9 +368,14 @@ class AstoWindow extends React.Component {
 
     handleMinimize () {
         if (this.registryId === null) {
-            const title = typeof this.props.title === 'string' ? this.props.title : '弹窗';
+            const title = this.state.titleText ||
+                (typeof this.props.title === 'string' ? this.props.title : '') ||
+                '弹窗';
             this.registryId = registerMinimized({
                 title,
+                // 复用标题栏图标，左侧标签栏不再只是一个空方块
+                icon: this.props.icon ||
+                    <WindowGlyph kind={glyphKindForTitle(title)} size={16} />,
                 onRestore: this.restoreFromRegistry
             });
         }
@@ -429,14 +461,12 @@ class AstoWindow extends React.Component {
         const {x, y, w, h, minimized, maximized, closing, minimizing, restoring, active, z} = this.state;
         // ASTO: 最小化动画结束后窗口完全隐藏，收进左侧标签栏
         if (minimized) return null;
-        // ASTO: 位置统一用 transform（合成层移动），不触发舞台 WebGL canvas 重绘。
-        // 最大化矩形也走同一套，便于做丝滑过渡。
+        // ASTO: 位置用 left/top（不用 transform），最大化矩形走同一套过渡。
         const style = {
-            left: 0,
-            top: 0,
+            left: x || 0,
+            top: y || 0,
             width: w,
             height: h,
-            transform: `translate3d(${x || 0}px, ${y || 0}px, 0)`,
             zIndex: z
         };
 
@@ -464,13 +494,15 @@ class AstoWindow extends React.Component {
                     >
                         <div className={styles.titleLeft}>
                             {this.props.headerLeft}
-                            {this.props.icon ? (
-                                <div className={styles.titleIcon}>
-                                    {this.props.icon}
-                                </div>
-                            ) : null}
+                            <div className={styles.titleIcon}>
+                                {this.props.icon ||
+                                    <WindowGlyph kind={glyphKindForTitle(this.state.titleText)} size={16} />}
+                            </div>
                         </div>
-                        <div className={styles.titleText}>
+                        <div
+                            className={styles.titleText}
+                            ref={this.titleTextRef}
+                        >
                             {this.props.title}
                         </div>
                         <div className={styles.titleButtons}>

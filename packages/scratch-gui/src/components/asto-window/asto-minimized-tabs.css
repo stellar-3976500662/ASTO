@@ -1,4 +1,5 @@
 @import "../../css/colors.css";
+@import "../../css/asto-tokens.css";
 
 /* ASTO: 最小化弹窗标签与工作区标签之间的分隔线 */
 .divider {
@@ -21,7 +22,7 @@
     gap: 0.15rem;
     padding: 0.2rem 0.15rem;
     border: 1px solid $ui-black-transparent;
-    border-radius: 0.7rem;
+    border-radius: $asto-radius-window;
     background-color: $ui-white;
     color: $text-primary;
     font-size: 0.62rem;
@@ -38,9 +39,27 @@
 }
 
 .tabIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.15rem;
+    height: 1.15rem;
     font-size: 1rem;
     line-height: 1;
-    opacity: 0.7;
+    opacity: 0.85;
+}
+
+/* 弹窗标题栏传来的图标节点：统一尺寸与配色 */
+.tabIcon svg,
+.tabIcon img {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.tabIconFallback {
+    font-size: 0.95rem;
+    line-height: 1;
 }
 
 .tabLabel {

@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import React from 'react';
 
 import styles from './menu.css';
+import WindowGlyph from '../../lib/asto-glyph.jsx';
 
 const MenuComponent = ({
     className = '',
@@ -63,6 +64,7 @@ const MenuItem = ({
     children,
     className,
     expanded = false,
+    icon,
     onClick
 }) => (
     <li
@@ -70,11 +72,19 @@ const MenuItem = ({
             styles.menuItem,
             styles.hoverable,
             className,
-            {[styles.expanded]: expanded}
+            {
+                [styles.expanded]: expanded,
+                [styles.withIcon]: !!icon
+            }
         )}
         onClick={onClick}
     >
-        {children}
+        {icon ? (
+            <span className={styles.menuItemContent}>
+                <WindowGlyph kind={icon} size={14} />
+                <span className={styles.menuItemText}>{children}</span>
+            </span>
+        ) : children}
     </li>
 );
 
@@ -82,6 +92,7 @@ MenuItem.propTypes = {
     children: PropTypes.node,
     className: PropTypes.string,
     expanded: PropTypes.bool,
+    icon: PropTypes.string,
     onClick: PropTypes.func
 };
 

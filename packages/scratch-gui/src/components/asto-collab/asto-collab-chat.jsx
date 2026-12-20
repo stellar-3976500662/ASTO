@@ -198,7 +198,8 @@ class AstoCollabChat extends React.Component {
                 {this.renderQuick()}
                 {this.state.open && (
                     <AstoWindow
-                        title={<span className={styles.titleWrap}><ChatIcon /> 协作消息</span>}
+                        title="协作消息"
+                        icon={<ChatIcon />}
                         initialWidth={380}
                         initialHeight={520}
                         minWidth={320}

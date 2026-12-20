@@ -587,7 +587,8 @@ class AstoCollabWindow extends React.Component {
 
         return (
             <AstoWindow
-                title={<span className={styles.titleWrap}><LinkIcon size={18} /> 实时协作</span>}
+                title="实时协作"
+                icon={<LinkIcon size={18} />}
                 initialWidth={600}
                 initialHeight={720}
                 minWidth={480}

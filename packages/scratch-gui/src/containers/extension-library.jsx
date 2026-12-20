@@ -31,6 +31,22 @@ const PERSONAL_STORAGE_KEY = 'asto:personal-extensions';
 // ASTO 内置拓展的真实注册 id。个人拓展一旦用了同名 id，VM 会按 id 判重，
 // 把内置拓展误判成「已加载」，分类就会串到个人拓展那边。这里做硬隔离。
 const ASTO_BUILTIN_IDS = new Set(astoExtensions.map(e => e.realExtensionId).filter(Boolean));
+// 只比 id 不够：老数据里的 realId 可能是内部 id、或者根本没存 realId，
+// 还会按名字漏网。名字 + 代码里的 id 字面量一起查，才算真正拦住。
+const ASTO_BUILTIN_NAMES = new Set(astoExtensions.map(e => String(e.name || '').trim()).filter(Boolean));
+const BUILTIN_ID_LIST = Array.from(ASTO_BUILTIN_IDS);
+
+const isBuiltinPersonalEntry = (entry, realId) => {
+    if (!entry) return false;
+    if (realId && ASTO_BUILTIN_IDS.has(realId)) return true;
+    const name = String(entry.name || '').trim();
+    if (name && ASTO_BUILTIN_NAMES.has(name)) return true;
+    const code = String(entry.code || '');
+    if (!code) return false;
+    return BUILTIN_ID_LIST.some(id =>
+        code.indexOf("'" + id + "'") >= 0 || code.indexOf('"' + id + '"') >= 0
+    );
+};
 const personalUploadCard = {
     name: '上传拓展',
     extensionId: PERSONAL_UPLOAD_ID,
@@ -219,15 +235,25 @@ class ExtensionLibrary extends React.PureComponent {
         } catch (e) {
             saved = [];
         }
-        const personal = saved.filter(entry => {
+        const cleaned = saved.filter(entry => {
             let realId = entry.realId;
             if (!realId && entry.code) {
                 realId = extractExtensionMeta(entry.code, entry.name + '.js').realId;
             }
             // 历史脏数据：曾把 ASTO 内置拓展存进个人库，恢复时直接剔除，
             // 避免它出现在「个人拓展库」标签下，也避免 id 冲突串门。
-            return !ASTO_BUILTIN_IDS.has(realId);
-        }).map((entry, index) => {
+            // id、名字、代码字面量三重比对，老数据没有 realId 也拦得住。
+            return !isBuiltinPersonalEntry(entry, realId);
+        });
+        // 把清理结果写回存储，脏数据只清一次，之后不再反复过滤。
+        if (cleaned.length !== saved.length) {
+            try {
+                localStorage.setItem(PERSONAL_STORAGE_KEY, JSON.stringify(cleaned));
+            } catch (e) {
+                // 存储不可用时忽略，本次会话内仍按清理后的列表展示
+            }
+        }
+        const personal = cleaned.map((entry, index) => {
             const blob = new Blob([entry.code], {type: 'text/javascript'});
             // 兼容旧格式：没有 realId 时从代码里解析真实 id
             let realId = entry.realId;
@@ -272,7 +298,7 @@ class ExtensionLibrary extends React.PureComponent {
             const meta = extractExtensionMeta(code, jsFile.name);
             // ASTO 内置拓展不许再进个人库：同名 id 会让 VM 判重，
             // 点内置卡片时反而选中个人拓展的分类。
-            if (ASTO_BUILTIN_IDS.has(meta.realId)) {
+            if (isBuiltinPersonalEntry({name: meta.name, code}, meta.realId)) {
                 // eslint-disable-next-line no-alert
                 alert('「' + meta.name + '」是 ASTO 内置拓展，已收录在「ASTO」标签下，无需上传到个人拓展库。');
                 return;
@@ -341,7 +367,8 @@ class ExtensionLibrary extends React.PureComponent {
         if (item.realExtensionId) {
             if (!item.disabled) {
                 const manager = this.props.vm.extensionManager;
-                const isAstoBuiltin = item.tags && item.tags.indexOf('asto') >= 0;
+                const isAstoBuiltin = ASTO_BUILTIN_IDS.has(item.realExtensionId) ||
+                    (item.tags && item.tags.indexOf('asto') >= 0);
                 const idLoaded = manager.isExtensionLoaded(item.realExtensionId);
                 const urlLoaded = typeof manager.isExtensionURLLoaded === 'function' &&
                     manager.isExtensionURLLoaded(item.extensionURL);

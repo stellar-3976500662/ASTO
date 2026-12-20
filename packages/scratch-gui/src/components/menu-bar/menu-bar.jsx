@@ -28,7 +28,6 @@ import DeletionRestorer from '../../containers/deletion-restorer.jsx';
 import TurboMode from '../../containers/turbo-mode.jsx';
 import MenuBarHOC from '../../containers/menu-bar-hoc.jsx';
 import SettingsMenu from './settings-menu.jsx';
-import AstoMusicBox from '../asto-music-box/asto-music-box.jsx';
 import AstoCollabWindow from '../asto-collab/asto-collab-window.jsx';
 import {emit as busEmit} from '../../lib/asto-tools-bus';
 
@@ -621,6 +620,7 @@ class MenuBar extends React.Component {
                                     <MenuItem
                                         isRtl={this.props.isRtl}
                                         onClick={this.handleClickNew}
+                                        icon="new"
                                     >
                                         {newProjectMessage}
                                     </MenuItem>
@@ -628,6 +628,7 @@ class MenuBar extends React.Component {
                                         <MenuItem
                                             isRtl={this.props.isRtl}
                                             onClick={this.handleClickNewWindow}
+                                            icon="window"
                                         >
                                             <FormattedMessage
                                                 defaultMessage="New window"
@@ -640,17 +641,26 @@ class MenuBar extends React.Component {
                                     {(this.props.canSave || this.props.canCreateCopy || this.props.canRemix) && (
                                         <MenuSection>
                                             {this.props.canSave && (
-                                                <MenuItem onClick={this.handleClickSave}>
+                                                <MenuItem
+                                                    icon="save"
+                                                    onClick={this.handleClickSave}
+                                                >
                                                     {saveNowMessage}
                                                 </MenuItem>
                                             )}
                                             {this.props.canCreateCopy && (
-                                                <MenuItem onClick={this.handleClickSaveAsCopy}>
+                                                <MenuItem
+                                                    icon="copy"
+                                                    onClick={this.handleClickSaveAsCopy}
+                                                >
                                                     {createCopyMessage}
                                                 </MenuItem>
                                             )}
                                             {this.props.canRemix && (
-                                                <MenuItem onClick={this.handleClickRemix}>
+                                                <MenuItem
+                                                    icon="fork"
+                                                    onClick={this.handleClickRemix}
+                                                >
                                                     {remixMessage}
                                                 </MenuItem>
                                             )}
@@ -659,6 +669,7 @@ class MenuBar extends React.Component {
                                     <MenuSection>
                                         <MenuItem
                                             onClick={this.props.onStartSelectingFileUpload}
+                                            icon="upload"
                                         >
                                             {this.props.intl.formatMessage(sharedMessages.loadFromComputerTitle)}
                                         </MenuItem>
@@ -671,7 +682,10 @@ class MenuBar extends React.Component {
                                                         <React.Fragment>
                                                             {extended.name !== null && (
                                                                 // eslint-disable-next-line max-len
-                                                                <MenuItem onClick={this.getSaveToComputerHandler(extended.saveToLastFile)}>
+                                                                <MenuItem
+                                                                    icon="save"
+                                                                    onClick={this.getSaveToComputerHandler(extended.saveToLastFile)}
+                                                                >
                                                                     <FormattedMessage
                                                                         defaultMessage="Save to {file}"
                                                                         // eslint-disable-next-line max-len
@@ -684,7 +698,10 @@ class MenuBar extends React.Component {
                                                                 </MenuItem>
                                                             )}
                                                             {/* eslint-disable-next-line max-len */}
-                                                            <MenuItem onClick={this.getSaveToComputerHandler(extended.saveAsNew)}>
+                                                            <MenuItem
+                                                                icon="download"
+                                                                onClick={this.getSaveToComputerHandler(extended.saveAsNew)}
+                                                            >
                                                                 <FormattedMessage
                                                                     defaultMessage="Save as..."
                                                                     // eslint-disable-next-line max-len
@@ -697,6 +714,7 @@ class MenuBar extends React.Component {
                                                     {notScratchDesktop() && (
                                                         <MenuItem
                                                             onClick={this.getSaveToComputerHandler(downloadProject)}
+                                                            icon="download"
                                                         >
                                                             {extended.available ? (
                                                                 <FormattedMessage
@@ -722,6 +740,7 @@ class MenuBar extends React.Component {
                                         <MenuSection>
                                             <MenuItem
                                                 onClick={this.handleClickPackager}
+                                                icon="box"
                                             >
                                                 <FormattedMessage
                                                     defaultMessage="Package project"
@@ -733,7 +752,10 @@ class MenuBar extends React.Component {
                                         </MenuSection>
                                     )}
                                     <MenuSection>
-                                        <MenuItem onClick={this.handleClickRestorePoints}>
+                                        <MenuItem
+                                            icon="history"
+                                            onClick={this.handleClickRestorePoints}
+                                        >
                                             <FormattedMessage
                                                 defaultMessage="Restore points"
                                                 description="Menu bar item to manage restore points"
@@ -778,6 +800,7 @@ class MenuBar extends React.Component {
                                         <MenuItem
                                             className={classNames({[styles.disabled]: !restorable})}
                                             onClick={this.handleRestoreOption(handleRestore)}
+                                            icon="history"
                                         >
                                             {this.restoreOptionMessage(deletedItem)}
                                         </MenuItem>
@@ -785,7 +808,10 @@ class MenuBar extends React.Component {
                                 )}
                                 <MenuSection>
                                     <TurboMode>{(toggleTurboMode, {turboMode}) => (
-                                        <MenuItem onClick={toggleTurboMode}>
+                                        <MenuItem
+                                            icon="bolt"
+                                            onClick={toggleTurboMode}
+                                        >
                                             {turboMode ? (
                                                 <FormattedMessage
                                                     defaultMessage="Turn off Turbo Mode"
@@ -802,7 +828,10 @@ class MenuBar extends React.Component {
                                         </MenuItem>
                                     )}</TurboMode>
                                     <FramerateChanger>{(changeFramerate, {framerate}) => (
-                                        <MenuItem onClick={changeFramerate}>
+                                        <MenuItem
+                                            icon="gauge"
+                                            onClick={changeFramerate}
+                                        >
                                             {framerate === 60 ? (
                                                 <FormattedMessage
                                                     defaultMessage="Turn off 60 FPS Mode"
@@ -819,7 +848,10 @@ class MenuBar extends React.Component {
                                         </MenuItem>
                                     )}</FramerateChanger>
                                     <ChangeUsername>{changeUsername => (
-                                        <MenuItem onClick={changeUsername}>
+                                        <MenuItem
+                                            icon="user"
+                                            onClick={changeUsername}
+                                        >
                                             <FormattedMessage
                                                 defaultMessage="Change Username"
                                                 description="Menu bar item for changing the username"
@@ -831,6 +863,7 @@ class MenuBar extends React.Component {
                                         <MenuItem
                                             className={classNames({[styles.disabled]: !canUseCloudVariables})}
                                             onClick={toggleCloudVariables}
+                                            icon="cloud"
                                         >
                                             {canUseCloudVariables ? (
                                                 enabled ? (
@@ -858,7 +891,10 @@ class MenuBar extends React.Component {
                                     )}</CloudVariablesToggler>
                                 </MenuSection>
                                 <MenuSection>
-                                    <MenuItem onClick={this.props.onClickSettingsModal}>
+                                    <MenuItem
+                                        icon="settings"
+                                        onClick={this.props.onClickSettingsModal}
+                                    >
                                         <FormattedMessage
                                             defaultMessage="Advanced Settings"
                                             description="Menu bar item for advanced settings"
@@ -1124,9 +1160,6 @@ class MenuBar extends React.Component {
                 </div>
 
                 {aboutButton}
-
-                {/* ASTO: 音乐灵动岛，紧贴 LOGO 左侧 —— 落在「ASTO 反馈」与「ASTO LOGO」之间 */}
-                <AstoMusicBox />
 
                 <span className={styles.astoLogo}>ASTO</span>
 

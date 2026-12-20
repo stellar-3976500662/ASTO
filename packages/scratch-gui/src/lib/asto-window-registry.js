@@ -21,10 +21,11 @@ const subscribe = listener => {
     return () => listeners.delete(listener);
 };
 
-/** 注册一个最小化窗口，返回它的 id（用于后续注销） */
-const registerMinimized = ({title, onRestore}) => {
+/** 注册一个最小化窗口，返回它的 id（用于后续注销）
+ *  icon 为 React 节点（弹窗标题栏图标），标签栏直接复用，保证图标一致。 */
+const registerMinimized = ({title, icon, onRestore}) => {
     const id = nextId++;
-    windows = [...windows, {id, title, onRestore}];
+    windows = [...windows, {id, title, icon, onRestore}];
     emit();
     return id;
 };

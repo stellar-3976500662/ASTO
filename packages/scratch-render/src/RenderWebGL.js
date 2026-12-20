@@ -148,7 +148,11 @@ class RenderWebGL extends EventEmitter {
      */
     static _getContext (canvas) {
         const contextAttribs = {
-            alpha: true,
+            // ASTO: 画布强制不透明。alpha:true 时舞台画布与背景做混合，弹窗划过
+            // 造成的图层损伤一旦重绘不及时，透明像素就会直接透出窗口底色（看起来
+            // 就是「舞台变透明」）。关掉 alpha 后合成器只能整块贴不透明纹理，
+            // 最差也是上一帧，绝不会透。
+            alpha: false,
             stencil: true,
             antialias: false,
             powerPreference: RenderWebGL.powerPreference,

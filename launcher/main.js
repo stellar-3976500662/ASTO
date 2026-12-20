@@ -50,7 +50,16 @@ if (process.env.SE_PREVIEW_GPU !== '1') {
 // 关掉遮挡计算与后台降频，保证窗口始终在画。
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
-app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+// ASTO: 软件合成下另外两个"画布突然变空/变透"的常见来源：
+//  - CanvasOopRasterization：画布光栅放到独立进程，与主线程图层跨进程合成，
+//    弹窗这类加速图层划过时容易出现旧快照/空白帧，关掉改走进程内光栅。
+//  - PartialRaster：局部重绘只补受损矩形，WebGL 画布被遮挡后矩形边界易算错，
+//    留下没刷新的透明块。关掉后整页重绘，代价可接受（软件合成本来就要重绘）。
+app.commandLine.appendSwitch('disable-partial-raster');
+app.commandLine.appendSwitch(
+    'disable-features',
+    'CalculateNativeWinOcclusion,CanvasOopRasterization'
+);
 
 let launcherWin = null;
 let previewWin = null;

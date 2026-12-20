@@ -1,9 +1,9 @@
 {
-  "name": "starteditor",
+  "name": "asto",
   "version": "1.0.0",
   "private": true,
-  "description": "StartEditor — a Scratch mod built on TurboWarp",
-  "homepage": "https://github.com/stellar-3976500662/StartEditor",
+  "description": "ASTO — a Scratch mod built on TurboWarp",
+  "homepage": "https://github.com/stellar-3976500662/ASTO",
   "license": "GPL-3.0-or-later",
   "workspaces": [
     "packages/scratch-gui",

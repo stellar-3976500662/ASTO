@@ -33,7 +33,7 @@ class DOMElementRenderer extends React.Component {
         // Look at me, I'm the React now!
         Object.assign(
             this.props.domElement,
-            omit(this.props, ['domElement', 'children', 'style'])
+            omit(this.props, ['domElement', 'children', 'style', 'containerClassName'])
         );
 
         // Convert react style prop to dom element styling.
@@ -41,13 +41,16 @@ class DOMElementRenderer extends React.Component {
             this.props.domElement.style.cssText = Style.string(this.props.style);
         }
 
-        return <div ref={this.setContainer} />;
+        // ASTO: 容器 div 支持自定义 className，让调用方（舞台）能用选择器
+        // 精确命中被包裹的 canvas，而不用 `>` 直接子选择器去猜层级。
+        return <div ref={this.setContainer} className={this.props.containerClassName} />;
     }
 }
 
 DOMElementRenderer.propTypes = {
     domElement: PropTypes.instanceOf(Element).isRequired,
-    style: stylePropType
+    style: stylePropType,
+    containerClassName: PropTypes.string
 };
 
 export default DOMElementRenderer;

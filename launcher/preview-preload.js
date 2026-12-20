@@ -20,6 +20,12 @@ contextBridge.exposeInMainWorld('astoShell', {
     netease: args => ipcRenderer.invoke('asto:netease', args)
 });
 
+// 音乐盒音源桥：与构建器产物保持同一契约 window.astoMusic.netease(查询串)。
+// 音源接口不带 CORS 头，必须走主进程，否则渲染进程一律被浏览器拦下。
+contextBridge.exposeInMainWorld('astoMusic', {
+    netease: query => ipcRenderer.invoke('asto:music', query)
+});
+
 function markDesktop () {
     const root = document.documentElement;
     if (root) root.classList.add('asto-desktop');

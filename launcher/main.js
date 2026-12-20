@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { spawn } = require('child_process');
+const https = require('https');
 const { app, BrowserWindow, ipcMain, shell, Menu, screen, dialog, clipboard } = require('electron');
 const preview = require('./preview');
 const neteaseApi = require('./netease-api.js');
@@ -597,6 +598,37 @@ ipcMain.handle('asto:netease', async (event, args) => {
         return {ok: false, error: (e && e.message) || '请求失败'};
     }
 });
+
+// ASTO 音乐盒音源代理：音乐 API 不带 CORS 头，渲染进程直连必然被拦，
+// 这里由主进程代发。只接受白名单查询串，避免渲染页借通道访问任意地址。
+const MUSIC_API = 'https://music-api.gdstudio.xyz/api.php';
+ipcMain.handle('asto:music', (event, query) => new Promise((resolve, reject) => {
+    if (typeof query !== 'string' || !query || query.length > 512 ||
+        query.indexOf('#') >= 0 || query.indexOf('://') >= 0) {
+        reject(new Error('无效的音源请求'));
+        return;
+    }
+    const req = https.get(MUSIC_API + '?' + query, {
+        headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
+            'Accept': 'application/json,text/plain,*/*'
+        },
+        timeout: 15000
+    }, res => {
+        let body = '';
+        res.setEncoding('utf8');
+        res.on('data', chunk => { body += chunk; });
+        res.on('end', () => {
+            if (res.statusCode < 200 || res.statusCode >= 300) {
+                reject(new Error('音源接口返回 ' + res.statusCode));
+                return;
+            }
+            resolve(body);
+        });
+    });
+    req.on('timeout', () => req.destroy(new Error('音源请求超时')));
+    req.on('error', reject);
+}));
 
 // ASTO 反馈：不再打开外部网页，弹一个原生提示框
 ipcMain.handle('asto:feedback', (event) => {

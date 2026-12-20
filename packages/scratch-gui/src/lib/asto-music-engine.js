@@ -41,6 +41,7 @@ function normalizeSong (raw) {
         artist: raw.artist || raw.singer || '未知演绎',
         album: raw.album || '',
         cover: raw.cover || raw.pic || '',
+        picId: String(raw.picId || raw.pic_id || ''),
         duration: Number(raw.duration) || 0,
         source: source,
         url: raw.url || '',
@@ -56,6 +57,7 @@ function brief (song) {
         artist: song.artist,
         album: song.album || '',
         cover: song.cover || '',
+        picId: song.picId || '',
         duration: song.duration || 0,
         source: song.source || 'netease',
         url: song.url || '',
@@ -76,6 +78,8 @@ class MusicEngine {
         this.db = null;
         this.dbFailed = false;
         this.retryingRemote = false;
+        this.corsSafe = false;
+        this.errorRetryId = '';
         this.playToken = 0;
 
         const legacy = readJSON(DATA_KEY, {}) || {};
@@ -114,9 +118,13 @@ class MusicEngine {
             this.patch({duration: isFinite(audio.duration) ? audio.duration : 0});
         });
         audio.addEventListener('play', () => {
-            this.ensureContext();
+            this.errorRetryId = '';
+            // 只有拿到 CORS 许可的音源才能接 MediaElementSource：
+            // 跨域音频一旦被接到 AudioContext，浏览器会按规范输出静音，
+            // 宁可不给音谱，也不能把声音吞掉。
+            if (this.corsSafe) this.ensureContext();
             this.patch({playing: true});
-            this.pumpLevels();
+            if (this.corsSafe) this.pumpLevels();
         });
         audio.addEventListener('pause', () => this.patch({playing: false}));
         audio.addEventListener('ended', () => this.onEnded());
@@ -229,7 +237,10 @@ class MusicEngine {
     applySrc (src, remote) {
         const a = this.audio;
         this.retryingRemote = false;
-        try { a.crossOrigin = remote ? 'anonymous' : null; } catch (e) { /* 某些浏览器拒绝修改 */ }
+        // 网易云 CDN 不带 Access-Control-Allow-Origin，加 crossOrigin 会直接取不到音频，
+        // 所以在线音源一律按普通媒体加载；本地文件属于同源，可以安全接音谱。
+        this.corsSafe = !remote;
+        try { a.crossOrigin = null; } catch (e) { /* 某些浏览器拒绝修改 */ }
         a.src = src;
         a.load();
     }
@@ -242,6 +253,9 @@ class MusicEngine {
         const nextIndex = index >= 0 ? index : this.state.index;
         this.patch({queue: queue, index: nextIndex, currentTime: 0, error: ''});
         this.pushRecent(song);
+        if (song.source !== 'local' && !song.cover && song.picId) {
+            this.ensureCover(song).catch(() => {});
+        }
         try {
             const src = await this.resolveSrc(song);
             if (token !== this.playToken) return;
@@ -263,7 +277,7 @@ class MusicEngine {
     toggle () {
         if (!this.current()) return;
         if (this.audio.paused) {
-            this.ensureContext();
+            if (this.corsSafe) this.ensureContext();
             this.audio.play().catch(e => this.patch({error: e && e.message ? e.message : '播放失败'}));
         } else {
             this.audio.pause();
@@ -301,15 +315,11 @@ class MusicEngine {
 
     onAudioError () {
         const cur = this.current();
-        if (cur && cur.source !== 'local' && !this.retryingRemote && this.audio.crossOrigin === 'anonymous') {
-            // 部分 CDN 不带 CORS 头：去掉 crossOrigin 重播，代价是拿不到频谱
-            this.retryingRemote = true;
-            try { this.audio.crossOrigin = null; } catch (e) { /* 忽略 */ }
-            const src = this.audio.src;
-            this.audio.src = '';
-            this.audio.src = src;
-            this.audio.load();
-            this.audio.play().catch(() => {});
+        // 直链有时效（网易云 CDN 签名会过期）：丢掉缓存重取一次，同一首只重试一次
+        if (cur && cur.source !== 'local' && this.errorRetryId !== cur.id) {
+            this.errorRetryId = cur.id;
+            netease.dropUrl(cur);
+            this.play(cur, this.state.queue);
             return;
         }
         this.patch({error: '当前音源播放失败，换一首试试'});
@@ -480,7 +490,20 @@ class MusicEngine {
     // ---------------- 音源接口 ----------------
 
     search (keyword) { return netease.search(keyword, 30); }
+    featured (limit) { return netease.featured(limit || 40); }
+    revealCovers (list, limit) { return netease.fillCovers(list, limit); }
     ping () { return netease.ping(); }
+
+    /** 当前歌曲没有封面时补一张，补到就更新队列里的那一条并广播。 */
+    async ensureCover (song) {
+        if (!song || song.cover || !song.picId) return '';
+        const url = await netease.coverOf(song);
+        if (!url) return '';
+        song.cover = url;
+        const queue = this.state.queue.map(s => (s.id === song.id ? Object.assign({}, s, {cover: url}) : s));
+        this.patch({queue: queue});
+        return url;
+    }
 
     exportData () {
         return {liked: this.state.liked.map(brief), recent: this.state.recent.map(brief)};

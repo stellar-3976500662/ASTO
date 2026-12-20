@@ -104,6 +104,8 @@ class AstoMusicBox extends React.Component {
             page: 'local',
             keyword: '',
             results: [],
+            featured: [],
+            feedLoading: false,
             searching: false,
             netStatus: null,
             spectrum: host.getSpectrum(),
@@ -119,6 +121,7 @@ class AstoMusicBox extends React.Component {
         this.openPanel = this.openPanel.bind(this);
         this.closePanel = this.closePanel.bind(this);
         this.doSearch = this.doSearch.bind(this);
+        this.loadFeatured = this.loadFeatured.bind(this);
         this.onSearchKey = this.onSearchKey.bind(this);
         this.onFile = this.onFile.bind(this);
         this.onArchive = this.onArchive.bind(this);
@@ -132,6 +135,7 @@ class AstoMusicBox extends React.Component {
         this.unsubState = host.subscribe(this.onState);
         this.unsubPanel = busOn('music:panel', this.onPanel);
         this.unsubSpectrum = host.subscribeSpectrum(on => this.setState({spectrum: !!on}));
+        this.loadFeatured();
     }
 
     componentWillUnmount () {
@@ -181,7 +185,33 @@ class AstoMusicBox extends React.Component {
         this.setState({searching: true, error: '', results: []});
         host.search(keyword).then(list => {
             this.setState({results: list || [], searching: false});
+            this.drainCovers(list || []);
         }).catch(e => this.setState({results: [], searching: false, error: errText(e)}));
+    }
+
+    /** 没搜索也要有歌：进入音乐盒就拉一份热歌榜推荐。 */
+    loadFeatured () {
+        if (this.state.featured.length || this.state.feedLoading) return;
+        this.setState({feedLoading: true});
+        host.featured(40).then(list => {
+            this.setState({featured: list || [], feedLoading: false});
+            this.drainCovers(list || []);
+        }).catch(() => this.setState({feedLoading: false}));
+    }
+
+    /** 把还没有封面的行分批补上封面（每批 6 张，不阻塞渲染）。 */
+    drainCovers (list) {
+        const queue = (list || []).filter(s => s && !s.cover && s.picId);
+        if (!queue.length) return;
+        const step = () => {
+            if (!queue.length) return;
+            const batch = queue.splice(0, 6);
+            Promise.resolve(host.revealCovers(batch, batch.length)).then(() => {
+                this.setState(st => ({results: st.results.slice(), featured: st.featured.slice()}));
+                setTimeout(step, 220);
+            }).catch(() => {});
+        };
+        step();
     }
 
     onSearchKey (e) { if (e.key === 'Enter') this.doSearch(); }
@@ -241,8 +271,23 @@ class AstoMusicBox extends React.Component {
             <span className={styles.rowCover}><DiscIcon size={15} /></span>
         );
         return (
-            <div key={song.id} className={active ? styles.row + ' ' + styles.rowActive : styles.row}>
-                <button className={styles.rowPlay} title="播放" onClick={() => this.playAt(song, list)}>
+            <div key={song.id}
+                className={active ? styles.row + ' ' + styles.rowActive : styles.row}
+                role="button"
+                tabIndex={0}
+                title={active && snap.playing ? '暂停' : '播放《' + song.title + '》'}
+                onClick={() => this.playAt(song, list)}
+                onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        this.playAt(song, list);
+                    }
+                }}
+            >
+                <button className={styles.rowPlay} title="播放" onClick={e => {
+                    e.stopPropagation();
+                    this.playAt(song, list);
+                }}>
                     {active && snap.playing ? <PauseIcon size={14} /> : <PlayIcon size={14} />}
                 </button>
                 {cover}
@@ -254,10 +299,16 @@ class AstoMusicBox extends React.Component {
                 <button
                     className={liked ? styles.rowLike + ' ' + styles.liked : styles.rowLike}
                     title={liked ? '取消喜欢' : '加入喜欢'}
-                    onClick={() => this.toggleLike(song)}
+                    onClick={e => {
+                        e.stopPropagation();
+                        this.toggleLike(song);
+                    }}
                 ><HeartIcon size={15} filled={liked} /></button>
                 {song.source === 'local' ? (
-                    <button className={styles.rowDel} title="从本地库移除" onClick={() => this.removeLocal(song)}>
+                    <button className={styles.rowDel} title="从本地库移除" onClick={e => {
+                        e.stopPropagation();
+                        this.removeLocal(song);
+                    }}>
                         <TrashIcon size={14} />
                     </button>
                 ) : null}
@@ -297,11 +348,14 @@ class AstoMusicBox extends React.Component {
         }
         if (page === 'netease') {
             const results = this.state.results;
+            const featured = this.state.featured;
             const status = this.state.netStatus;
+            const showResults = results.length > 0;
+            const list = showResults ? results : featured;
             return (
                 <div className={styles.page}>
                     <div className={styles.pageHead}>
-                        <div><div className={styles.pageTitle}>网易云</div><div className={styles.pageDesc}>搜索在线曲目，可加入收藏</div></div>
+                        <div><div className={styles.pageTitle}>网易云</div><div className={styles.pageDesc}>搜索在线曲目，也可以直接听推荐</div></div>
                         <button className={styles.plainBtn} onClick={() => this.run(() => host.ping().then(s => this.setState({netStatus: s})))}>
                             <span className={status && status.ok ? styles.dotOk : styles.dotIdle} /> 检查音源
                         </button>
@@ -316,9 +370,18 @@ class AstoMusicBox extends React.Component {
                             {status.ok ? '音源可用 · ' + status.via : '音源不可用 · ' + (status.error || '请稍后重试')}
                         </div>
                     ) : null}
+                    {list.length ? (
+                        <div className={styles.listHead}>
+                            {showResults ? '搜索结果 · ' + list.length + ' 首' : '热歌推荐 · 不用搜索直接听'}
+                            {showResults ? (
+                                <button className={styles.listHeadBtn} onClick={() => this.setState({results: [], keyword: ''})}>回到推荐</button>
+                            ) : null}
+                        </div>
+                    ) : null}
                     <div className={styles.list}>
-                        {this.state.searching ? this.renderEmpty(<CloudIcon size={30} />, '正在翻找旋律…', '稍等一下') :
-                            results.length ? results.map(s => this.renderSongRow(s, results)) :
+                        {this.state.searching || this.state.feedLoading ?
+                            this.renderEmpty(<CloudIcon size={30} />, '正在翻找旋律…', '稍等一下') :
+                            list.length ? list.map(s => this.renderSongRow(s, list)) :
                                 this.renderEmpty(<CloudIcon size={30} />, '搜一首歌试试', '输入关键词后按回车，搜到的歌可以直接播放和收藏')}
                     </div>
                 </div>
@@ -414,20 +477,27 @@ class AstoMusicBox extends React.Component {
                 {cover}
                 <div className={styles.islandBody}>
                     <div className={styles.islandTitle}>{cur.title}<span>{cur.artist}</span></div>
-                    <AstoMusicWaveform className={styles.islandWave} bars={22} ink="currentColor" alpha={0.8} notes={false} />
+                    <AstoMusicWaveform className={styles.islandWave} bars={18} ink="currentColor" alpha={0.8} notes={false} />
                 </div>
-                <div className={styles.islandCtrl}>
-                    <button className={liked ? styles.liked : ''} title={liked ? '取消喜欢' : '加入喜欢'} onClick={() => this.toggleLike(cur)}><HeartIcon size={15} filled={liked} /></button>
-                    <button title="快退 10 秒" onClick={() => this.run(host.seek, (snap.currentTime || 0) - 10)}><BackIcon size={16} /></button>
-                    <button className={styles.islandPlay} title={snap.playing ? '暂停' : '播放'} onClick={() => this.run(host.toggle)}>
-                        {snap.playing ? <PauseIcon size={15} /> : <PlayIcon size={15} />}
-                    </button>
-                    <button title="快进 10 秒" onClick={() => this.run(host.seek, (snap.currentTime || 0) + 10)}><ForwardIcon size={16} /></button>
-                    <button title="下一首" onClick={() => this.run(host.next)}><NextIcon size={15} /></button>
-                </div>
-                <div className={styles.islandTrack}>
-                    <input type="range" min="0" max={snap.duration || 0} step="0.1" value={snap.currentTime || 0}
-                        onChange={e => this.run(host.seek, Number(e.target.value))} />
+                <button className={styles.islandMiniPlay} title={snap.playing ? '暂停' : '播放'} onClick={() => this.run(host.toggle)}>
+                    {snap.playing ? <PauseIcon size={13} /> : <PlayIcon size={13} />}
+                </button>
+                <div className={styles.islandPop}>
+                    <div className={styles.islandCtrl}>
+                        <button className={liked ? styles.liked : ''} title={liked ? '取消喜欢' : '加入喜欢'} onClick={() => this.toggleLike(cur)}><HeartIcon size={15} filled={liked} /></button>
+                        <button title="快退 10 秒" onClick={() => this.run(host.seek, (snap.currentTime || 0) - 10)}><BackIcon size={16} /></button>
+                        <button className={styles.islandPlay} title={snap.playing ? '暂停' : '播放'} onClick={() => this.run(host.toggle)}>
+                            {snap.playing ? <PauseIcon size={15} /> : <PlayIcon size={15} />}
+                        </button>
+                        <button title="快进 10 秒" onClick={() => this.run(host.seek, (snap.currentTime || 0) + 10)}><ForwardIcon size={16} /></button>
+                        <button title="下一首" onClick={() => this.run(host.next)}><NextIcon size={15} /></button>
+                    </div>
+                    <div className={styles.islandTrack}>
+                        <span>{fmtTime(snap.currentTime)}</span>
+                        <input type="range" min="0" max={snap.duration || 0} step="0.1" value={snap.currentTime || 0}
+                            onChange={e => this.run(host.seek, Number(e.target.value))} />
+                        <span>{fmtTime(snap.duration)}</span>
+                    </div>
                 </div>
             </div>
         );
@@ -437,7 +507,6 @@ class AstoMusicBox extends React.Component {
         const snap = this.state.snap;
         return (
             <div className={styles.root}>
-                <button className={styles.toolButton} onClick={this.openPanel} title="音乐盒"><DiscIcon size={18} /></button>
                 {snap && snap.playing ? this.renderIsland(snap) : null}
                 {this.state.open ? (
                     <AstoWindow
@@ -457,7 +526,10 @@ class AstoMusicBox extends React.Component {
                                         return (
                                             <button key={item.key}
                                                 className={this.state.page === item.key ? styles.navItem + ' ' + styles.navActive : styles.navItem}
-                                                onClick={() => this.setState({page: item.key})}>
+                                                onClick={() => {
+                                                    this.setState({page: item.key});
+                                                    if (item.key === 'netease') this.loadFeatured();
+                                                }}>
                                                 <ItemIcon size={17} /> <span>{item.label}</span>
                                                 {item.key === 'liked' && snap.liked && snap.liked.length ? (
                                                     <em className={styles.badge}>{snap.liked.length}</em>

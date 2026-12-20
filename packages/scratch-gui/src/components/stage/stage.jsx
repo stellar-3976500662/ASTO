@@ -66,6 +66,7 @@ const StageComponent = props => {
                 >
                     <DOMElementRenderer
                         domElement={canvas}
+                        containerClassName={styles.stageCanvasHost}
                         style={{
                             height: stageDimensions.height,
                             width: stageDimensions.width

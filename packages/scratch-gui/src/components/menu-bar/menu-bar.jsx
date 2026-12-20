@@ -1114,8 +1114,6 @@ class MenuBar extends React.Component {
                     </div>
                 </div>
 
-                {/* ASTO: 音乐盒胶囊，位于 ASTO反馈 与 ASTO LOGO 之间 */}
-                <AstoMusicBox />
                 {/* ASTO: 实时协作弹窗（由工具菜单触发） */}
                 <AstoCollabWindow />
 
@@ -1126,6 +1124,9 @@ class MenuBar extends React.Component {
                 </div>
 
                 {aboutButton}
+
+                {/* ASTO: 音乐灵动岛，紧贴 LOGO 左侧 —— 落在「ASTO 反馈」与「ASTO LOGO」之间 */}
+                <AstoMusicBox />
 
                 <span className={styles.astoLogo}>ASTO</span>
 

@@ -38,18 +38,36 @@
                 transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* canvas 的显示尺寸也内联变化，让它跟随舞台一起平滑缩放 */
-.stage > canvas {
-    transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1),
-                height 300ms cubic-bezier(0.22, 1, 0.36, 1);
-    /* ASTO: 让 WebGL canvas 拥有稳定且独立的合成层。图片弹窗划过时，
-       浏览器不会把两组纹理混在同一层里重绘，避免舞台出现空白撕裂。 */
+/*
+ * ASTO: 舞台真实渲染 canvas 的宿主层。
+ *
+ * 关键：渲染 canvas 不是 `.stage` 的直接子元素——它被 DOMElementRenderer
+ * 包进一个 div 里再 appendChild。过去用 `.stage > canvas` 直接子选择器
+ * 根本命中不了，导致独立合成层/白底兜底全部落空，弹窗划过舞台就撕裂。
+ * 现在由 stage.jsx 给这个宿主 div 挂 .stage-canvas-host，精确命中。
+ */
+.stage-canvas-host {
+    display: block;
+    /* 去掉 inline 元素基线留白，避免 canvas 下方多出几像素缝隙 */
+    line-height: 0;
+    /* 独立合成层：弹窗纹理不会和舞台 WebGL 混在同一层里重绘 */
     transform: translateZ(0);
     isolation: isolate;
-    /* ASTO: 兜底底色。canvas 是 alpha:true，GPU 合成擦掉某帧时会露出下层；
-       给白色不透明底（Scratch 舞台默认就是白底），即使被擦也只是白，
-       不会再出现截图里那种刺眼的黑色断层。 */
+    will-change: transform;
+    /* 兜底底色：canvas 是 alpha:true，GPU 擦掉某帧时露白而不是露黑 */
     background-color: #fff;
+    /* 宿主尺寸跟随舞台内联尺寸平滑缩放 */
+    transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1),
+                height 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* canvas 自身也稳定为独立层，并继承白底兜底 */
+.stage-canvas-host > canvas {
+    display: block;
+    transform: translateZ(0);
+    background-color: #fff;
+    transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1),
+                height 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .stage.full-screen {
@@ -191,7 +209,8 @@ stage doesn't "spill" out from under its rounded corners. instead, shift these o
 /* ASTO: 尊重减少动画偏好——舞台切换改为瞬时，不做缩放过渡 */
 @media (prefers-reduced-motion: reduce) {
     .stage,
-    .stage > canvas,
+    .stage-canvas-host,
+    .stage-canvas-host > canvas,
     .stage-wrapper,
     .stage-overlays,
     .stage-bottom-wrapper {

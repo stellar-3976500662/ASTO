@@ -42,6 +42,8 @@ const host = {
     isReady: () => true,
 
     search: keyword => engine.search(keyword),
+    featured: limit => engine.featured(limit),
+    revealCovers: (list, limit) => engine.revealCovers(list, limit),
     playSong: song => engine.play(song),
     playList: (songs, index) => engine.playList(songs, index),
     toggle: () => engine.toggle(),

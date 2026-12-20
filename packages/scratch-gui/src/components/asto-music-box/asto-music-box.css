@@ -32,30 +32,76 @@
     border-color: rgba(255, 255, 255, 0.2);
 }
 
-/* 灵动岛：收起是菜单栏下方一小条，悬停展开成控制器 */
+/* 灵动岛：内联在菜单栏「ASTO 反馈」与「ASTO LOGO」之间的一枚小胶囊，
+   悬停时在胶囊下方展开控制器，不挤动菜单栏其它按钮。 */
 .island {
-    position: absolute;
-    top: calc(100% + 0.45rem);
-    right: -0.2rem;
+    position: relative;
     box-sizing: border-box;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    width: 12rem;
-    height: 2.35rem;
-    padding: 0.35rem 0.5rem;
-    overflow: hidden;
+    gap: 0.4rem;
+    flex: 0 0 auto;
+    width: 11.2rem;
+    height: 2rem;
+    margin: 0 0.35rem;
+    padding: 0.2rem 0.35rem;
     border: 1px solid #d9c9b6;
-    border-radius: 0.85rem;
+    border-radius: 0.7rem;
     background: #fbf7f0;
     color: #2c2a27;
-    box-shadow: 0 4px 14px rgba(60, 48, 34, 0.18);
-    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 0 1px 3px rgba(60, 48, 34, 0.16);
+    transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .island:hover {
-    width: 23rem;
-    height: 5.7rem;
+    border-color: #c9b49c;
+    box-shadow: 0 2px 8px rgba(60, 48, 34, 0.22);
+}
+
+.islandMiniPlay {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 1.35rem;
+    width: 1.35rem;
+    height: 1.35rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #e97451;
+    color: #fff;
+    cursor: pointer;
+}
+
+.islandMiniPlay:hover {
+    background: #d56543;
+}
+
+.islandPop {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    right: 0;
+    z-index: 2100;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    width: 15.5rem;
+    padding: 0.4rem 0.5rem 0.5rem;
+    border: 1px solid #d9c9b6;
+    border-radius: 0.75rem;
+    background: #fbf7f0;
+    box-shadow: 0 10px 26px rgba(60, 48, 34, 0.24);
+    opacity: 0;
+    transform: translateY(-4px);
+    pointer-events: none;
+    transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.island:hover .islandPop {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
 }
 
 .islandCover {
@@ -103,17 +149,9 @@
 .islandCtrl {
     display: flex;
     align-items: center;
-    gap: 0.15rem;
-    flex: 0 0 auto;
-    max-width: 0;
-    opacity: 0;
-    overflow: hidden;
-    transition: max-width 200ms ease, opacity 160ms ease;
-}
-
-.island:hover .islandCtrl {
-    max-width: 11rem;
-    opacity: 1;
+    justify-content: space-between;
+    gap: 0.1rem;
+    width: 100%;
 }
 
 .islandCtrl button {
@@ -146,21 +184,18 @@
 }
 
 .islandTrack {
-    position: absolute;
-    left: 0.75rem;
-    right: 0.75rem;
-    bottom: 0.55rem;
-    height: 0.3rem;
-    opacity: 0;
-    transition: opacity 160ms ease;
-}
-
-.island:hover .islandTrack {
-    opacity: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    width: 100%;
+    font-size: 0.6rem;
+    color: #9a9186;
+    font-variant-numeric: tabular-nums;
 }
 
 .islandTrack input {
-    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
     height: 0.3rem;
     margin: 0;
 }
@@ -403,6 +438,32 @@
     background: #ddd3c3;
 }
 
+.listHead {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.15rem 0.2rem 0.45rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #8d8479;
+}
+
+.listHeadBtn {
+    margin-left: auto;
+    padding: 0.15rem 0.5rem;
+    border: 1px solid #ddd2c2;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: #8d8479;
+    font-size: 0.68rem;
+    cursor: pointer;
+}
+
+.listHeadBtn:hover {
+    border-color: #c9b49c;
+    color: #b4563a;
+}
+
 .row {
     display: flex;
     align-items: center;
@@ -410,6 +471,13 @@
     padding: 0.4rem 0.45rem;
     border-bottom: 1px solid #efe8dc;
     border-radius: 0.6rem;
+    cursor: pointer;
+    user-select: none;
+}
+
+.row:focus-visible {
+    outline: 2px solid #e97451;
+    outline-offset: -2px;
 }
 
 .row:hover {

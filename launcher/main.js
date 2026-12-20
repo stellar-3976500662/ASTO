@@ -267,7 +267,10 @@ const previewNav = { url: null, startedAt: 0, tries: 0, watch: null };
 // 圆角窗口靠 transparent + 注入标题栏实现。个别虚拟机的软件合成器画不了透明层
 // （渲染进程直接 0xC0000005 退出，日志里是 render-process-gone exitCode 5），
 // 所以连续崩两次就自动退到"不透明底 + 方形边角"，至少保证窗口能用。
-let previewOpaque = process.env.SE_PREVIEW_OPAQUE === '1';
+// 透明窗口 + WebGL 舞台：Chromium 的透明合成面在有任何加速图层（弹窗、阴影、
+// 拖拽中的窗口）掠过时会丢帧/错帧，舞台就出现横向彩条与黑块。
+// 所以编辑器窗口默认不透明，只有显式设 SE_PREVIEW_OPAQUE=0 才回到透明圆角模式。
+let previewOpaque = process.env.SE_PREVIEW_OPAQUE !== '0';
 let previewCrashes = 0;
 
 function loadEditor(win, url) {
@@ -370,11 +373,11 @@ function openDesktopWindow(url) {
         height: 860,
         minWidth: 940,
         minHeight: 620,
-        // 和启动器一致：无系统边框 + 透明底，圆角与标题栏由 preview-preload.js 注入。
-        // 降级模式（previewOpaque）只是把底色变成不透明，标题栏照旧。
+        // 不透明窗口（默认）：舞台 WebGL 合成稳定，代价是窗口四角不再透明圆角。
+        // 透明窗口（SE_PREVIEW_OPAQUE=0）：圆角好看，但弹窗划过舞台容易花屏。
         frame: false,
         transparent: !previewOpaque,
-        backgroundColor: previewOpaque ? '#0f0f0f' : '#00000000',
+        backgroundColor: previewOpaque ? '#eef1f5' : '#00000000',
         roundedCorners: !previewOpaque,
         hasShadow: true,
         show: true,

@@ -14,8 +14,9 @@
     border: $stage-standard-border-width solid $ui-black-transparent;
     overflow: hidden;
 
-    /* @todo: This is for overriding the value being set somewhere. Where is it being set? */
-    background-color: transparent;
+    /* ASTO: 舞台本体给白底。canvas 是 alpha:true，合成器偶尔丢掉一帧时，
+       露出来的必须是舞台本该有的白色，而不是窗口底色或黑块。 */
+    background-color: #fff;
 
     /* Allow custom touch handling to prevent scrolling on Edge */
     touch-action: none;
@@ -50,21 +51,20 @@
     display: block;
     /* 去掉 inline 元素基线留白，避免 canvas 下方多出几像素缝隙 */
     line-height: 0;
-    /* 独立合成层：弹窗纹理不会和舞台 WebGL 混在同一层里重绘 */
-    transform: translateZ(0);
-    isolation: isolate;
-    will-change: transform;
-    /* 兜底底色：canvas 是 alpha:true，GPU 擦掉某帧时露白而不是露黑 */
+    /* 白底兜底：canvas 是 alpha:true，某一帧被合成器丢掉时露白而不是露黑 */
     background-color: #fff;
     /* 宿主尺寸跟随舞台内联尺寸平滑缩放 */
     transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1),
                 height 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* canvas 自身也稳定为独立层，并继承白底兜底 */
+/*
+ * 这里刻意不给 canvas / 宿主加 translateZ、will-change、isolation。
+ * 强制提升合成层会让 Chromium 把舞台纹理单独缓存，弹窗等加速图层掠过时
+ * 容易复用未更新的纹理，表现就是横向彩条和黑块——不提升反而最稳。
+ */
 .stage-canvas-host > canvas {
     display: block;
-    transform: translateZ(0);
     background-color: #fff;
     transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1),
                 height 300ms cubic-bezier(0.22, 1, 0.36, 1);

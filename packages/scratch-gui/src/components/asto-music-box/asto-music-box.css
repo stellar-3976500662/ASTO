@@ -98,10 +98,33 @@
     transition: opacity 150ms ease, transform 150ms ease;
 }
 
-.island:hover .islandPop {
+.islandOpen .islandPop {
     opacity: 1;
     transform: none;
     pointer-events: auto;
+}
+
+/* 载入中转圈：不占额外布局，直接盖在播放圆钮上 */
+.islandSpinning {
+    background: #d9c9b6;
+}
+
+.spinner {
+    display: block;
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: astoMusicSpin 700ms linear infinite;
+}
+
+@keyframes astoMusicSpin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spinner { animation-duration: 1600ms; }
 }
 
 .islandCover {
@@ -560,6 +583,16 @@
     flex: 0 0 auto;
     color: #a79d90;
     font-size: 0.66rem;
+}
+
+.rowTag {
+    flex: 0 0 auto;
+    padding: 0 0.28rem;
+    border: 1px solid #e2d3bf;
+    border-radius: 0.25rem;
+    color: #b99a72;
+    font-size: 0.58rem;
+    line-height: 1.1rem;
 }
 
 .empty {

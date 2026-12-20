@@ -79,6 +79,7 @@ class MusicEngine {
         this.dbFailed = false;
         this.retryingRemote = false;
         this.corsSafe = false;
+        this.switching = false;
         this.errorRetryId = '';
         this.playToken = 0;
 
@@ -91,6 +92,7 @@ class MusicEngine {
             queue: [],
             index: -1,
             playing: false,
+            loading: false,
             currentTime: 0,
             duration: 0,
             volume: typeof prefs.volume === 'number' ? Math.max(0, Math.min(1, prefs.volume)) : 0.8,
@@ -113,9 +115,15 @@ class MusicEngine {
         const audio = new Audio();
         audio.preload = 'metadata';
         audio.volume = this.state.volume;
-        audio.addEventListener('timeupdate', () => this.patch({currentTime: audio.currentTime || 0}));
+        audio.addEventListener('timeupdate', () => {
+            // 切歌过渡期旧音源的进度事件会晚到，直接丢掉，免得进度条先跳一下再归零
+            if (this.switching) return;
+            this.patch({currentTime: audio.currentTime || 0});
+        });
         audio.addEventListener('loadedmetadata', () => {
-            this.patch({duration: isFinite(audio.duration) ? audio.duration : 0});
+            if (this.switching) return;
+            const d = isFinite(audio.duration) ? audio.duration : 0;
+            if (d > 0) this.patch({duration: d});
         });
         audio.addEventListener('play', () => {
             this.errorRetryId = '';
@@ -251,7 +259,18 @@ class MusicEngine {
         const queue = list && list.length ? list.slice() : this.state.queue;
         const index = queue.findIndex(s => s.id === song.id);
         const nextIndex = index >= 0 ? index : this.state.index;
-        this.patch({queue: queue, index: nextIndex, currentTime: 0, error: ''});
+        // 切歌立刻换 UI（标题/封面/进度归零），不等网络——否则会出现
+        // “点了下一首，灵动岛还挂着上一首”的错位。
+        this.switching = true;
+        this.patch({
+            queue: queue,
+            index: nextIndex,
+            currentTime: 0,
+            duration: song.duration || 0,
+            playing: false,
+            loading: true,
+            error: ''
+        });
         this.pushRecent(song);
         if (song.source !== 'local' && !song.cover && song.picId) {
             this.ensureCover(song).catch(() => {});
@@ -262,9 +281,15 @@ class MusicEngine {
             if (!src) throw new Error('找不到可播放的音源');
             this.applySrc(src, song.source !== 'local');
             await this.audio.play();
+            if (token !== this.playToken) return;
+            this.switching = false;
+            this.patch({loading: false, playing: true});
+            // 顺手把后面两首的直链预热好，切歌就没延迟了
+            if (queue.length > 1) netease.prefetch(queue.slice(nextIndex + 1), 2);
         } catch (e) {
             if (token !== this.playToken) return;
-            this.patch({error: e && e.message ? e.message : '播放失败'});
+            this.switching = false;
+            this.patch({loading: false, playing: false, error: e && e.message ? e.message : '播放失败'});
         }
     }
 
@@ -276,6 +301,14 @@ class MusicEngine {
 
     toggle () {
         if (!this.current()) return;
+        // 还在载入时再点一下＝取消这次切歌，不会卡在转圈状态
+        if (this.switching) {
+            this.playToken++;
+            this.switching = false;
+            try { this.audio.pause(); } catch (e) { /* 忽略 */ }
+            this.patch({loading: false, playing: false, currentTime: 0});
+            return;
+        }
         if (this.audio.paused) {
             if (this.corsSafe) this.ensureContext();
             this.audio.play().catch(e => this.patch({error: e && e.message ? e.message : '播放失败'}));
@@ -489,8 +522,18 @@ class MusicEngine {
 
     // ---------------- 音源接口 ----------------
 
-    search (keyword) { return netease.search(keyword, 30); }
-    featured (limit) { return netease.featured(limit || 40); }
+    search (keyword) {
+        return netease.search(keyword, 30).then(list => {
+            netease.prefetch(list, 3);
+            return list;
+        });
+    }
+    featured (limit) {
+        return netease.featured(limit || 40).then(list => {
+            netease.prefetch(list, 3);
+            return list;
+        });
+    }
     revealCovers (list, limit) { return netease.fillCovers(list, limit); }
     ping () { return netease.ping(); }
 

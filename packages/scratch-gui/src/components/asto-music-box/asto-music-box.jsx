@@ -109,12 +109,16 @@ class AstoMusicBox extends React.Component {
             searching: false,
             netStatus: null,
             spectrum: host.getSpectrum(),
+            peek: false,
             error: '',
             toast: ''
         };
         this.importRef = React.createRef();
         this.archiveRef = React.createRef();
         this.toastTimer = 0;
+        this.peekTimer = 0;
+        this.onIslandEnter = this.onIslandEnter.bind(this);
+        this.onIslandLeave = this.onIslandLeave.bind(this);
 
         this.onState = this.onState.bind(this);
         this.onPanel = this.onPanel.bind(this);
@@ -143,6 +147,18 @@ class AstoMusicBox extends React.Component {
         if (this.unsubPanel) this.unsubPanel();
         if (this.unsubSpectrum) this.unsubSpectrum();
         clearTimeout(this.toastTimer);
+        clearTimeout(this.peekTimer);
+    }
+
+    /* 悬停意图：鼠标只是路过时不展开，停留 260ms 才弹控制器，避免划一下就跳出来。 */
+    onIslandEnter () {
+        clearTimeout(this.peekTimer);
+        this.peekTimer = setTimeout(() => this.setState({peek: true}), 260);
+    }
+
+    onIslandLeave () {
+        clearTimeout(this.peekTimer);
+        this.setState({peek: false});
     }
 
     onState (snap) { this.setState({snap}); }
@@ -170,8 +186,13 @@ class AstoMusicBox extends React.Component {
     }
 
     playAt (song, list) {
-        const snap = this.state.snap;
-        if (snap.current && snap.current.id === song.id) { this.run(host.toggle); return; }
+        // 用引擎的最新状态判断，别读 React 里的旧快照，否则连点两下会误判成暂停
+        const snap = host.getState();
+        if (snap.current && snap.current.id === song.id) {
+            if (snap.playing) { this.run(host.toggle); return; }
+            this.run(host.toggle);
+            return;
+        }
         const queue = list && list.length ? list : [song];
         const index = Math.max(0, queue.findIndex(s => s.id === song.id));
         this.run(() => host.playList(queue, index));
@@ -205,10 +226,10 @@ class AstoMusicBox extends React.Component {
         if (!queue.length) return;
         const step = () => {
             if (!queue.length) return;
-            const batch = queue.splice(0, 6);
+            const batch = queue.splice(0, 9);
             Promise.resolve(host.revealCovers(batch, batch.length)).then(() => {
                 this.setState(st => ({results: st.results.slice(), featured: st.featured.slice()}));
-                setTimeout(step, 220);
+                setTimeout(step, 120);
             }).catch(() => {});
         };
         step();
@@ -296,6 +317,7 @@ class AstoMusicBox extends React.Component {
                     <div className={styles.rowSub}>{song.artist}{song.album ? ' · ' + song.album : ''}</div>
                 </div>
                 <span className={styles.rowTime}>{fmtTime(song.duration)}</span>
+                {song.blocked ? <span className={styles.rowTag}>会员</span> : null}
                 <button
                     className={liked ? styles.rowLike + ' ' + styles.liked : styles.rowLike}
                     title={liked ? '取消喜欢' : '加入喜欢'}
@@ -435,12 +457,13 @@ class AstoMusicBox extends React.Component {
                 </div>
                 <div className={styles.playerMeta}>
                     <div className={styles.playerTitle}>{cur ? cur.title : '还没有播放歌曲'}</div>
-                    <div className={styles.playerArtist}>{cur ? cur.artist + (cur.source === 'local' ? ' · 本地' : ' · 网易云') : '选一首歌开始吧'}</div>
+                    <div className={styles.playerArtist}>{cur ? (snap.loading ? '正在载入…' : cur.artist + (cur.source === 'local' ? ' · 本地' : ' · 网易云')) : '选一首歌开始吧'}</div>
                 </div>
                 <div className={styles.playerCtrl}>
                     <button title="上一首" onClick={() => this.run(host.prev)}><PrevIcon size={16} /></button>
                     <button className={styles.bigCtrl} title={snap.playing ? '暂停' : '播放'} onClick={() => this.run(host.toggle)}>
-                        {snap.playing ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
+                        {snap.loading ? <span className={styles.spinner} /> :
+                            (snap.playing ? <PauseIcon size={18} /> : <PlayIcon size={18} />)}
                     </button>
                     <button title="下一首" onClick={() => this.run(host.next)}><NextIcon size={16} /></button>
                 </div>
@@ -473,14 +496,18 @@ class AstoMusicBox extends React.Component {
             <span className={styles.islandCover}><DiscIcon size={19} /></span>
         );
         return (
-            <div className={styles.island}>
+            <div className={this.state.peek ? styles.island + ' ' + styles.islandOpen : styles.island}
+                onMouseEnter={this.onIslandEnter}
+                onMouseLeave={this.onIslandLeave}>
                 {cover}
                 <div className={styles.islandBody}>
                     <div className={styles.islandTitle}>{cur.title}<span>{cur.artist}</span></div>
                     <AstoMusicWaveform className={styles.islandWave} bars={18} ink="currentColor" alpha={0.8} notes={false} />
                 </div>
-                <button className={styles.islandMiniPlay} title={snap.playing ? '暂停' : '播放'} onClick={() => this.run(host.toggle)}>
-                    {snap.playing ? <PauseIcon size={13} /> : <PlayIcon size={13} />}
+                <button className={snap.loading ? styles.islandMiniPlay + ' ' + styles.islandSpinning : styles.islandMiniPlay}
+                    title={snap.loading ? '载入中' : (snap.playing ? '暂停' : '播放')}
+                    onClick={() => this.run(host.toggle)}>
+                    {snap.loading ? <span className={styles.spinner} /> : (snap.playing ? <PauseIcon size={13} /> : <PlayIcon size={13} />)}
                 </button>
                 <div className={styles.islandPop}>
                     <div className={styles.islandCtrl}>

@@ -7,6 +7,21 @@
 .body {
     background: $ui-modal-background;
     padding: 1.5rem 2.25rem;
+    /* ASTO: 窗口比内容大得多时，内容不再缩在左上角——
+       整块水平居中、垂直居中，视觉重心落在窗口正中。 */
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    overflow-y: auto;
+}
+
+/* 内容列限宽并居中，文本框/说明/按钮共用同一条中轴 */
+.body > * {
+    width: 100%;
+    max-width: 26rem;
 }
 
 .body input[type="checkbox"],
@@ -28,7 +43,11 @@
 
 .button-row {
     font-weight: bolder;
-    text-align: right;
+    /* ASTO: 按钮组跟内容同轴居中 */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-top: 0.5rem;
 }
 
 .button-row button {

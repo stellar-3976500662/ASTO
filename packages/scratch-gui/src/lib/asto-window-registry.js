@@ -49,9 +49,25 @@ const restoreMinimized = id => {
 /* ---- ASTO: 活跃窗口层级跟踪。用于判断哪个窗口是顶层（显示正常），
    其余窗口标题栏灰化、内容半透明。所有 AstoWindow 实例共享这里的最高 z。 ---- */
 const activeListeners = new Set();
+const countListeners = new Set();
 let activeWindows = new Map(); // id -> {z, onChange}
 let nextActiveId = 1;
 let broadcastScheduled = false;
+
+/** 当前打开的弹窗数量（舞台据此决定是否持续补绘） */
+const getActiveCount = () => activeWindows.size;
+
+const notifyCount = () => {
+    const count = activeWindows.size;
+    countListeners.forEach(listener => listener(count));
+};
+
+/** 订阅打开弹窗数量变化 */
+const subscribeActiveCount = listener => {
+    countListeners.add(listener);
+    listener(activeWindows.size);
+    return () => countListeners.delete(listener);
+};
 
 const topZ = () => {
     let top = -Infinity;
@@ -77,9 +93,11 @@ const broadcastActive = () => {
 const registerActive = (z, onChange) => {
     const id = nextActiveId++;
     activeWindows.set(id, {z, onChange});
+    notifyCount();
     broadcastActive();
     return {id, unregister: () => {
         activeWindows.delete(id);
+        notifyCount();
         broadcastActive();
     }};
 };
@@ -100,5 +118,6 @@ const subscribeActive = listener => {
 
 export {
     subscribe, registerMinimized, unregisterMinimized, restoreMinimized,
-    registerActive, updateActiveZ, subscribeActive
+    registerActive, updateActiveZ, subscribeActive, getActiveCount,
+    subscribeActiveCount
 };

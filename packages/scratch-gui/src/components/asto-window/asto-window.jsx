@@ -12,7 +12,6 @@ import {
     registerActive,
     updateActiveZ
 } from '../../lib/asto-window-registry';
-import {emit as busEmit} from '../../lib/asto-tools-bus';
 
 /* ASTO: 菜单栏实际高度 2rem = 32px。最大化窗口贴着它，不留缝。 */
 const MENU_BAR_HEIGHT = 32;
@@ -58,8 +57,6 @@ class AstoWindow extends React.Component {
         this.minTimer = null;
         this.drag = null;
         this.resize = null;
-        // ASTO: 舞台强制重绘的引用计数（拖拽/缩放/各类动画叠加时保证配对）
-        this.motionDepth = 0;
         this.windowRef = React.createRef();
         this.titleTextRef = React.createRef();
         // ASTO: 拖拽期间用 rAF 合帧并直接改 DOM 样式，保证跟手且不重新渲染整个弹窗内容。
@@ -95,15 +92,12 @@ class AstoWindow extends React.Component {
         if (this.props.initialX === null || this.props.initialY === null) {
             this.center();
         }
-        // ASTO: 入场动画。用 scale/opacity，不碰 transform（transform 用于定位）。
+        // ASTO: 入场动画。用 scale/opacity，不碰定位。
         const el = this.windowRef.current;
         if (el) {
             el.classList.add(styles.opening);
-            // ASTO: 入场动画期间合成层在变化，护住舞台 WebGL canvas
-            this.setStageMotion(true);
             this.openTimer = setTimeout(() => {
                 if (this.windowRef.current) this.windowRef.current.classList.remove(styles.opening);
-                this.setStageMotion(false);
                 this.openTimer = null;
             }, MOTION_MS);
         }
@@ -139,8 +133,6 @@ class AstoWindow extends React.Component {
         [this.openTimer, this.motionTimer, this.closeTimer, this.minTimer].forEach(timer => {
             if (timer !== null) clearTimeout(timer);
         });
-        // ASTO: 卸载时兜底释放仍挂着的舞台重绘引用，避免引用计数泄漏导致舞台一直重绘
-        while (this.motionDepth > 0) this.setStageMotion(false);
         this.setIframesInteractive(true);
         if (this.registryId !== null) {
             unregisterMinimized(this.registryId);
@@ -176,28 +168,12 @@ class AstoWindow extends React.Component {
         }
     }
 
-    /**
-     * ASTO: 通知舞台进入/退出"弹窗活动"状态，触发 WebGL canvas 强制重绘。
-     * 用 this.motionDepth 引用计数：同一个窗口的多个动画（如拖拽中又触发缩放）
-     * 嵌套时，只有全部结束才发 active:false，避免中途掐断重绘。
-     */
-    setStageMotion (active) {
-        if (active) {
-            if (this.motionDepth === 0) busEmit('stage:forceRedraw', {active: true});
-            this.motionDepth += 1;
-        } else {
-            this.motionDepth = Math.max(0, this.motionDepth - 1);
-            if (this.motionDepth === 0) busEmit('stage:forceRedraw', {active: false});
-        }
-    }
 
-    /** 拖拽期间关掉大阴影，避免移动时反复重绘覆盖 WebGL 舞台造成撕裂 */
+    /** 拖拽期间关掉大阴影，避免移动时重复绘制阴影 */
     setDragging (on) {
         const el = this.windowRef.current;
         if (!el) return;
         el.classList.toggle(styles.dragging, !!on);
-        // ASTO: 通知舞台在拖拽期间强制重绘，即时修复 GPU 合成造成的 canvas 撕裂。
-        this.setStageMotion(on);
     }
 
     /**
@@ -211,8 +187,6 @@ class AstoWindow extends React.Component {
     runMotion (update) {
         if (this.motionTimer !== null) clearTimeout(this.motionTimer);
         if (this.motionRaf !== null) cancelAnimationFrame(this.motionRaf);
-        // ASTO: 最大化/还原有矩形过渡动画，期间护住舞台 canvas
-        this.setStageMotion(true);
         this.setState({animating: true}, () => {
             const el = this.windowRef.current;
             if (el) void el.offsetWidth;
@@ -221,7 +195,6 @@ class AstoWindow extends React.Component {
                 this.setState(update, () => {
                     this.motionTimer = setTimeout(() => {
                         this.setState({animating: false});
-                        this.setStageMotion(false);
                         this.motionTimer = null;
                     }, MOTION_MS);
                 });
@@ -235,10 +208,13 @@ class AstoWindow extends React.Component {
         if (!el) return;
         if ('x' in rect) this.currentX = rect.x;
         if ('y' in rect) this.currentY = rect.y;
-        // ASTO: 用合成层位移移动窗口，不再每帧改 left/top。
-        // 学习 Bilup：弹窗不动用页面重排时，软件合成器不会在舞台 WebGL 画布上
-        // 反复计算「扫过的损伤矩形」，也就不会出现划过即变黑/透明的空洞。
-        el.style.transform = `translate3d(${this.currentX}px, ${this.currentY}px, 0)`;
+        // ASTO: 用普通 left/top 布局位移，不用 transform。
+        // transform / will-change 会把弹窗提升为独立合成层；在软件合成环境下，
+        // 独立图层反复划过 WebGL 舞台会让合成器把图层内容按错误行距重复贴进
+        // 舞台区域（红白条纹花屏）。普通布局元素与舞台同处根图层，移动时
+        // 只触发局部重绘，与 Bilup / 原版弹窗的合成方式一致。
+        el.style.left = `${this.currentX}px`;
+        el.style.top = `${this.currentY}px`;
         if ('w' in rect) el.style.width = `${rect.w}px`;
         if ('h' in rect) el.style.height = `${rect.h}px`;
     }
@@ -390,11 +366,9 @@ class AstoWindow extends React.Component {
             });
         }
         this.setState({minimizing: true});
-        this.setStageMotion(true);
         if (this.minTimer !== null) clearTimeout(this.minTimer);
         this.minTimer = setTimeout(() => {
             this.setState({minimized: true, minimizing: false});
-            this.setStageMotion(false);
             this.minTimer = null;
         }, 190);
         if (this.props.onMinimize) this.props.onMinimize();
@@ -407,11 +381,9 @@ class AstoWindow extends React.Component {
             this.registryId = null;
         }
         this.setState({minimized: false, restoring: true});
-        this.setStageMotion(true);
         if (this.openTimer !== null) clearTimeout(this.openTimer);
         this.openTimer = setTimeout(() => {
             this.setState({restoring: false});
-            this.setStageMotion(false);
             this.openTimer = null;
         }, MOTION_MS);
     }
@@ -454,11 +426,9 @@ class AstoWindow extends React.Component {
             this.registryId = null;
         }
         this.setState({closing: true});
-        this.setStageMotion(true);
         if (this.closeTimer !== null) clearTimeout(this.closeTimer);
         this.closeTimer = setTimeout(() => {
             if (this.props.onRequestClose) this.props.onRequestClose();
-            this.setStageMotion(false);
             this.closeTimer = null;
         }, 170);
     }
@@ -471,12 +441,11 @@ class AstoWindow extends React.Component {
         const {x, y, w, h, minimized, maximized, closing, minimizing, restoring, animating, active, z} = this.state;
         // ASTO: 最小化动画结束后窗口完全隐藏，收进左侧标签栏
         if (minimized) return null;
-        // ASTO: 位置走合成层 transform（不碰 left/top 重排），
-        // 最大化/还原时对 transform 与尺寸一起做过渡。
+        // ASTO: 位置走 left/top 普通布局（不做合成层），最大化/还原时对
+        // left/top 与宽高一起做过渡动画。
         const style = {
-            left: 0,
-            top: 0,
-            transform: `translate3d(${x || 0}px, ${y || 0}px, 0)`,
+            left: x || 0,
+            top: y || 0,
             width: w,
             height: h,
             zIndex: z

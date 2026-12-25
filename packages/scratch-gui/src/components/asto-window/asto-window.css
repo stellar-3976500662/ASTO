@@ -18,14 +18,16 @@
 }
 
 /*
- * ASTO: 窗口位置走 transform 合成层位移，避免 left/top 每帧重排。
- * 这样弹窗拖过舞台时，软件合成器只做整层贴图，不会在 WebGL 画布上
- * 留下「扫过的损伤矩形」空洞；常驻 will-change 仍不加，只在动画/拖拽时启用。
+ * ASTO: 窗口位置走普通 left/top 布局，刻意不用 transform / will-change。
+ * 那些属性会把弹窗提升为独立合成层；在软件合成环境里，独立图层反复划过
+ * WebGL 舞台时，合成器会把图层内容按错误行距重复贴到舞台区域（红白条纹花屏）。
+ * 普通布局元素与舞台同处根图层，移动只触发局部重绘，与 Bilup / 原版一致。
  */
 
-/* ASTO: 最大化/还原的矩形过渡（transform/尺寸一起过渡）。拖拽时由 .dragging 关掉，保证跟手。 */
+/* ASTO: 最大化/还原的矩形过渡（left/top/宽高一起过渡）。拖拽时由 .dragging 关掉，保证跟手。 */
 .window.animating {
-    transition: transform $asto-duration-base $asto-ease-out,
+    transition: left $asto-duration-base $asto-ease-out,
+                top $asto-duration-base $asto-ease-out,
                 width $asto-duration-base $asto-ease-out,
                 height $asto-duration-base $asto-ease-out,
                 border-radius $asto-duration-base $asto-ease-out;
@@ -61,20 +63,20 @@
     box-shadow: none;
 }
 
-/* ASTO: 生命周期动画——只用 scale/opacity，不覆盖定位用的 transform */
+/* ASTO: 生命周期动画——只用 opacity，不产生 transform 合成层 */
 @keyframes astoWindowOpen {
-    from { opacity: 0; scale: 0.97; }
-    to { opacity: 1; scale: 1; }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 @keyframes astoWindowClose {
-    from { opacity: 1; scale: 1; }
-    to { opacity: 0; scale: 0.97; }
+    from { opacity: 1; }
+    to { opacity: 0; }
 }
 
 @keyframes astoWindowMinimize {
-    from { opacity: 1; scale: 1; }
-    to { opacity: 0; scale: 0.8; }
+    from { opacity: 1; }
+    to { opacity: 0; }
 }
 
 .window.opening,
@@ -262,11 +264,7 @@
     isolation: isolate;
 }
 
-/* 仅在拖动/最大化动画期间把内容层提升为独立合成层，平时不占显存 */
-.window.dragging .content,
-.window.animating .content {
-    will-change: transform;
-}
+/* 拖动/动画期间同样不加 will-change：保持根图层绘制，避免独立图层与舞台互相干扰 */
 
 /* 右下角缩放手柄 */
 .resizeHandle {

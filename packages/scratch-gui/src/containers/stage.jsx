@@ -18,27 +18,14 @@ import {
 } from '../reducers/color-picker';
 
 import {setHighQualityPenState} from '../reducers/tw';
-import {on as busOn} from '../lib/asto-tools-bus';
-import {subscribeActiveCount} from '../lib/asto-window-registry';
 
 const colorPickerRadius = 20;
 const dragThreshold = 3; // Same as the block drag threshold
-// ASTO: 弹窗停止移动/动画结束后，继续补绘的帧数。
-// 目的：覆盖阴影恢复、合成层降级那一瞬间对 WebGL backbuffer 的擦除，
-// 避免舞台留下永久黑块。约 18 帧 ≈ 300ms，足够合成器稳定，代价极小。
-const REDRAW_TAIL_FRAMES = 18;
-// ASTO: 弹窗开着但静止时的保险补绘间隔（每 6 帧画一次 ≈ 10fps）。
-// 软件合成下被弹窗掠过的画布随时可能被下一次合成丢弃，只有持续告诉
-// Chromium「画布是脏的」，它才会重新上传纹理；没有弹窗时完全停掉，零开销。
-const IDLE_REDRAW_STRIDE = 6;
 
 class Stage extends React.Component {
     constructor (props) {
         super(props);
         bindAll(this, [
-            'onForceRedraw',
-            'onActiveWindowCount',
-            'forceRedrawLoop',
             'attachMouseEvents',
             'cancelMouseDownTimeout',
             'detachMouseEvents',
@@ -58,13 +45,6 @@ class Stage extends React.Component {
             'drawDragCanvas',
             'positionDragCanvas'
         ]);
-        this.forceRedrawRaf = null;
-        // ASTO: 活动引用计数——同一时刻可能有多个弹窗在动画/移动。
-        // 只有计数归零才进入尾帧补绘，避免一个弹窗停下就把另一个还在动的弹窗的重绘掐断。
-        this.forceRedrawRefs = 0;
-        this.forceRedrawTail = 0;
-        this.popupCount = 0;
-        this.idleRedrawTick = 0;
         this.state = {
             mouseDownTimeoutId: null,
             mouseDownPosition: null,
@@ -112,10 +92,6 @@ class Stage extends React.Component {
         this.updateRect();
         this.renderer.resize(this.rect.width, this.rect.height);
         this.props.vm.runtime.addListener('QUESTION', this.questionListener);
-        // ASTO: 弹窗拖拽期间强制重绘舞台，即时修复软件合成造成的 canvas 撕裂
-        this.unsubForceRedraw = busOn('stage:forceRedraw', this.onForceRedraw);
-        // ASTO: 只要还有弹窗开着，就维持低频补绘，弹窗停住后也不会留下黑/透明块
-        this.unsubActiveCount = subscribeActiveCount(this.onActiveWindowCount);
     }
 
     shouldComponentUpdate (nextProps, nextState) {
@@ -143,82 +119,7 @@ class Stage extends React.Component {
         this.detachMouseEvents(this.canvas);
         this.detachRectEvents();
         this.stopColorPickingLoop();
-        if (this.unsubForceRedraw) this.unsubForceRedraw();
-        if (this.unsubActiveCount) this.unsubActiveCount();
-        if (this.forceRedrawRaf !== null) {
-            cancelAnimationFrame(this.forceRedrawRaf);
-            this.forceRedrawRaf = null;
-        }
-        this.forceRedrawRefs = 0;
-        this.forceRedrawTail = 0;
-        this.popupCount = 0;
         this.props.vm.runtime.removeListener('QUESTION', this.questionListener);
-    }
-    /**
-     * 弹窗数量变化：有弹窗时唤醒补绘循环；全部关闭后靠尾帧自然收尾。
-     * @param {number} count - 当前打开的弹窗数
-     */
-    onActiveWindowCount (count) {
-        this.popupCount = count;
-        if (count > 0) {
-            this.forceRedrawTail = 0;
-            if (this.forceRedrawRaf === null) this.forceRedrawLoop();
-        }
-    }
-
-    /**
-     * ASTO: 弹窗（拖拽/缩放/开关/最大化动画）经过舞台时，软件合成会把 WebGL
-     * canvas 的已提交纹理丢弃，留下黑块/透明带。
-     *
-     * 关键点是 renderer.draw() 受 dirty 门控：项目静止时 dirty === false，
-     * 直接调用 draw() 不会画任何东西。必须走 renderer.forceDraw() 才会真正
-     * 执行 clear + 完整绘制并向合成器提交新纹理。
-     *
-     * 三层保障：
-     *  1. 弹窗活动期间每帧强制重绘（forceRedrawRefs > 0）；
-     *  2. 弹窗开着但静止时低频保险重绘（popupCount > 0）；
-     *  3. 全关后再补 REDRAW_TAIL_FRAMES 帧，覆盖阴影/图层降级的一瞬间。
-     * 没有弹窗时循环完全停止，零开销。
-     * @param {object} args - 事件参数
-     * @param {boolean} args.active - 是否开始活动
-     */
-    onForceRedraw ({active}) {
-        if (active) {
-            this.forceRedrawRefs += 1;
-            this.forceRedrawTail = 0;
-            if (this.forceRedrawRaf === null) this.forceRedrawLoop();
-        } else {
-            this.forceRedrawRefs = Math.max(0, this.forceRedrawRefs - 1);
-            if (this.forceRedrawRefs === 0 && this.popupCount === 0 && this.forceRedrawRaf !== null) {
-                // 进入尾帧补绘阶段，不立刻 cancel
-                this.forceRedrawTail = REDRAW_TAIL_FRAMES;
-            }
-        }
-    }
-
-    forceRedrawLoop () {
-        this.forceRedrawRaf = requestAnimationFrame(() => {
-            this.forceRedrawRaf = null;
-            const moving = this.forceRedrawRefs > 0;
-            const shouldDraw = moving ||
-                (this.popupCount > 0 && (this.idleRedrawTick++ % IDLE_REDRAW_STRIDE === 0)) ||
-                this.forceRedrawTail > 0;
-            if (shouldDraw) {
-                try {
-                    if (this.renderer && this.renderer.forceDraw) {
-                        this.renderer.forceDraw();
-                    } else {
-                        this.props.vm.renderer.draw();
-                    }
-                } catch (e) { /* 忽略渲染异常 */ }
-            }
-            if (moving || this.popupCount > 0) {
-                this.forceRedrawLoop();
-            } else if (this.forceRedrawTail > 0) {
-                this.forceRedrawTail -= 1;
-                this.forceRedrawLoop();
-            }
-        });
     }
     questionListener (question) {
         this.setState({question: question});

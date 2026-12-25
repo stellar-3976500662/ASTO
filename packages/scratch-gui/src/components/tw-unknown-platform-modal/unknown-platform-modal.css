@@ -1,8 +1,8 @@
 @import "../../css/colors.css";
 
 .modal-content {
-    max-width: 480px;
-    margin-top: 50px;
+    width: 480px;
+    max-width: 100%;
 }
 
 .body {

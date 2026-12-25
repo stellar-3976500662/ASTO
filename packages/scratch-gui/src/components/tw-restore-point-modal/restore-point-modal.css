@@ -2,8 +2,8 @@
 @import "../../css/filters.css";
 
 .modal-content {
-    max-width: 600px;
-    margin-top: 50px;
+    width: 600px;
+    max-width: 100%;
 }
 
 .body {

@@ -79,6 +79,40 @@ const getFullscreenBackgroundColor = () => {
 
 const fullscreenBackgroundColor = getFullscreenBackgroundColor();
 
+/**
+ * ASTO: 展开 CSS 变量引用（如 var(--looks-secondary)）为可直接使用的颜色值。
+ * @param {string} value - CSS 颜色或变量引用
+ * @returns {string} 解析后的颜色值，无法解析时返回空串
+ */
+const resolveCSSColor = value => {
+    let color = String(value || '').trim();
+    for (let i = 0; i < 4; i++) {
+        const match = color.match(/^var\((--[\w-]+)\)$/);
+        if (!match || typeof document === 'undefined') break;
+        const raw = getComputedStyle(document.documentElement).getPropertyValue(match[1]);
+        color = raw.trim();
+    }
+    return /^#|^rgb\(|^hsl\(/i.test(color) ? color : '';
+};
+
+/**
+ * ASTO: 读取编辑器当前主题，供打包器 iframe 跟随。
+ * 浅色主题取菜单栏的品牌色，暗色主题取品牌蓝（菜单栏灰底在深色界面里对比度不足）。
+ * @param {object} theme - 当前 Theme 实例
+ * @returns {object} 含 theme（light/dark）与 accent（CSS 颜色）的对象
+ */
+const getPackagerThemeInfo = theme => {
+    const isDark = !!(theme && typeof theme.isDark === 'function' && theme.isDark());
+    const style = typeof document !== 'undefined' && document.documentElement ?
+        getComputedStyle(document.documentElement) : null;
+    const menuBg = style ? resolveCSSColor(style.getPropertyValue('--menu-bar-background')) : '';
+    const brand = style ? resolveCSSColor(style.getPropertyValue('--looks-secondary')) : '';
+    return {
+        theme: isDark ? 'dark' : 'light',
+        accent: (isDark ? brand : menuBg) || brand || menuBg || ''
+    };
+};
+
 const GUIComponent = props => {
     const {
         accountNavOpen,
@@ -205,6 +239,20 @@ const GUIComponent = props => {
         };
     }, [stageSizeMode]);
 
+    // ASTO: 编辑器主题切换时同步给打包器 iframe（打开时的初值由 URL 参数传入）
+    const packagerAppearance = getPackagerThemeInfo(theme);
+    useEffect(() => {
+        const iframe = document.querySelector('iframe[data-asto-packager="true"]');
+        if (!iframe || !iframe.contentWindow) return;
+        try {
+            iframe.contentWindow.postMessage({
+                type: 'asto:theme',
+                theme: packagerAppearance.theme,
+                accent: packagerAppearance.accent
+            }, '*');
+        } catch (e) { /* 跨域或尚未就绪时忽略 */ }
+    }, [packagerAppearance.theme, packagerAppearance.accent]);
+
     if (children) {
         return <Box {...componentProps}>{children}</Box>;
     }
@@ -245,7 +293,10 @@ const GUIComponent = props => {
                     >
                         <iframe
                             title="打包器"
-                            src={`${basePath}packager.html?import_from=${encodeURIComponent(location.origin)}`}
+                            data-asto-packager="true"
+                            src={`${basePath}packager.html?import_from=${encodeURIComponent(location.origin)}` +
+                                `&asto_theme=${packagerAppearance.theme}` +
+                                `&asto_accent=${encodeURIComponent(packagerAppearance.accent)}`}
                             style={{flex: 1, width: '100%', border: 0}}
                         />
                     </AstoWindow>

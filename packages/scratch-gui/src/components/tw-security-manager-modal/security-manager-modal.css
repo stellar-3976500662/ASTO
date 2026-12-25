@@ -1,41 +1,69 @@
 @import "../../css/colors.css";
+@import "../../css/asto-tokens.css";
 
+/* ASTO: 安全权限确认——拒绝/允许并排，统一控件尺寸与配色 */
 .modal-content {
     width: 440px;
-    margin-top: 25px;
+    max-width: 100%;
 }
 
 .body {
-    background: $ui-white;
-    padding: 1rem 1.5rem;
+    background: $asto-surface;
+    padding: $asto-content-padding;
+    color: $asto-text;
+    font-size: 0.875rem;
+    line-height: 1.6;
 }
 
 .body p {
-    margin: 8px 0;
+    margin: 0 0 0.75rem;
+}
+
+.body p:last-of-type {
+    margin-bottom: 1rem;
 }
 
 .buttons {
     display: flex;
+    gap: 0.625rem;
 }
+
 .buttons :disabled {
-    opacity: 0.8;
+    opacity: 0.55;
+    cursor: default;
 }
-.deny-button, .allow-button {
-    flex-grow: 1;
-    font: inherit;
-    color: inherit;
-    padding: 0.75rem 1rem;
-    border-radius: 0.25rem;
-    border: 1px solid $ui-black-transparent;
+
+.denyButton,
+.allowButton {
+    flex: 1 1 0;
+    font-family: $asto-font-family;
     font-weight: 600;
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
+    height: $asto-control-height;
+    padding: 0 0.75rem;
+    border-radius: $asto-control-radius;
+    cursor: pointer;
+    transition: background-color 120ms ease;
 }
-.deny-button {
-    background-color: rgb(255, 92, 92);
-    color: white;
-    margin-right: 8px;
+
+.denyButton {
+    background-color: $asto-danger;
+    border: 1px solid $asto-danger;
+    color: #fff;
 }
-.allow-button {
-    background-color: #24cd11;
-    color: black;
+
+.denyButton:hover {
+    background-color: $asto-danger-hover;
+    border-color: $asto-danger-hover;
+}
+
+.allowButton {
+    background-color: $asto-success;
+    border: 1px solid $asto-success;
+    color: #fff;
+}
+
+.allowButton:hover {
+    background-color: #1c8b42;
+    border-color: #1c8b42;
 }

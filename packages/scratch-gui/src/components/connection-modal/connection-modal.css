@@ -1,93 +1,111 @@
 @import "../../css/colors.css";
 @import "../../css/units.css";
+@import "../../css/asto-tokens.css";
 
-.modal-content {
+/* ASTO: 硬件连接弹窗——统一中性面板、设备卡片与按钮，保留全部连接状态语义 */
+.modalContent {
     width: 480px;
-    line-height: 1.75;
+    max-width: 100%;
+    line-height: 1.6;
 }
 
 .header {
-    background-color: $pen-tertiary;
+    background-color: $asto-surface-subtle;
+    color: $asto-text;
 }
 
 .body {
-    background: $ui-modal-background;
+    background: $asto-surface;
+    color: $asto-text;
+    font-family: $asto-font-family;
+    font-size: 0.875rem;
 }
 
 .label {
-    font-weight: 500;
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: $asto-text;
     margin: 0 0 0.75rem;
 }
 
-.centered-row {
+.centeredRow {
     display: flex;
     flex-direction: row;
     justify-content: center;
     align-items: center;
 }
 
-.peripheral-tile-pane {
+.peripheralTilePane {
     overflow-y: auto;
     width: 100%;
     height: 100%;
 }
 
-.peripheral-tile {
+.peripheralTile {
     display: flex;
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-
-    background-color: $ui-white;
-    border-radius: 0.25rem;
-    padding: 10px;
+    background-color: $asto-surface-subtle;
+    border: 1px solid $asto-border;
+    border-radius: $asto-control-radius;
+    padding: 0.625rem 0.75rem;
     width: 100%;
-    height: 55px;
+    min-height: 55px;
+    box-sizing: border-box;
     margin-bottom: 0.5rem;
 }
 
-.peripheral-tile-name {
+.peripheralTileName {
     display: flex;
     align-items: center;
 }
 
-[dir="ltr"] .peripheral-tile-image {
+[dir="ltr"] .peripheralTileImage {
     margin-right: 0.5rem;
 }
 
-[dir="rtl"] .peripheral-tile-image {
+[dir="rtl"] .peripheralTileImage {
     margin-left: 0.5rem;
 }
 
-.peripheral-tile-name-wrapper {
+.peripheralTileNameWrapper {
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: flex-start;
 }
 
-.peripheral-tile-name-label {
-    font-weight: bold;
-    font-size: 0.625rem;
-}
-
-.peripheral-tile-name-text {
-    font-size: 0.875rem;
-}
-
-.peripheral-tile button {
-    padding: 0.6rem 0.75rem;
-    border: none;
-    border-radius: 0.25rem;
+.peripheralTileNameLabel {
     font-weight: 600;
-    font-size: 0.85rem;
-    background: $looks-secondary;
-    border: $looks-secondary;
-    color: white;
+    font-size: 0.6875rem;
+    color: $asto-text-muted;
+}
+
+.peripheralTileNameText {
+    font-size: 0.875rem;
+    color: $asto-text;
+}
+
+.peripheralTile button {
+    padding: 0 0.75rem;
+    height: 2rem;
+    border: 1px solid $asto-accent-ui;
+    border-radius: $asto-control-radius;
+    font-family: $asto-font-family;
+    font-weight: 600;
+    font-size: 0.8125rem;
+    background: $asto-accent-ui;
+    color: #fff;
     cursor: pointer;
 }
 
-.signal-strength-meter {
+.peripheralTile button:hover {
+    background: $asto-accent-ui-hover;
+    border-color: $asto-accent-ui-hover;
+}
+
+.signalStrengthMeter {
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
@@ -95,57 +113,57 @@
     height: 16px;
 }
 
-[dir="ltr"] .signal-strength-meter {
+[dir="ltr"] .signalStrengthMeter {
     margin-right: 1rem;
 }
 
-[dir="rtl"] .signal-strength-meter {
+[dir="rtl"] .signalStrengthMeter {
     margin-left: 1rem;
 }
 
-.signal-bar {
+.signalBar {
     width: 4px;
     border-radius: 4px;
-    background-color: #DBDBDB;
+    background-color: $asto-border-strong;
 }
 
-.signal-bar:nth-of-type(1) { height: 25%; }
-.signal-bar:nth-of-type(2) { height: 50%; }
-.signal-bar:nth-of-type(3) { height: 75%; }
-.signal-bar:nth-of-type(4) { height: 100%; }
+.signalBar:nth-of-type(1) { height: 25%; }
+.signalBar:nth-of-type(2) { height: 50%; }
+.signalBar:nth-of-type(3) { height: 75%; }
+.signalBar:nth-of-type(4) { height: 100%; }
 
-.green-bar {
-    background-color: $pen-primary;
+.greenBar {
+    background-color: $asto-success;
 }
 
-.radar-small {
+.radarSmall {
     width: 40px;
     height: 40px;
 }
 
-[dir="ltr"] .radar-small {
+[dir="ltr"] .radarSmall {
     margin-right: 0.5rem;
 }
 
-[dir="rtl"] .radar-small {
+[dir="rtl"] .radarSmall {
     margin-left: 0.5rem;
 }
 
-.radar-big {
+.radarBig {
     width: 120px;
     height: 120px;
 }
 
-.radar-spin {
+.radarSpin {
     animation: spin 4s linear infinite;
 }
 
 [dir="ltr"] .radar {
-    margin-right: .5rem;
+    margin-right: 0.5rem;
 }
 
 [dir="rtl"] .radar {
-    margin-left: .5rem;
+    margin-left: 0.5rem;
 }
 
 @keyframes spin {
@@ -154,256 +172,270 @@
     }
 }
 
-.peripheral-activity {
+.peripheralActivity {
     position: relative;
 }
 
-.peripheral-activity-icon {
-    /* width: 80px;
-    height: 80px; */
+.peripheralActivityIcon {
 }
 
-.connection-tip-icon {
+.connectionTipIcon {
     position: absolute;
 }
 
-.bluetooth-connecting-icon {
+.bluetoothConnectingIcon {
     position: absolute;
     top: -5px;
     right: -15px;
     left: -15px;
-    padding: 5px 5px;
-    background-color: $looks-secondary;
+    padding: 5px;
+    background-color: $asto-accent-ui;
     border-radius: 100%;
-    box-shadow: 0px 0px 0px 4px $looks-transparent;
-    /* animation: pulse-blue-ring 1s infinite ease-in-out alternate; */
+    box-shadow: 0 0 0 4px rgba(76, 151, 255, 0.18);
     animation: wiggle 0.5s infinite ease-in-out alternate;
-
 }
 
-@keyframes pulse-blue-ring {
+@keyframes pulseBlueRing {
     100% {
-        box-shadow: 0px 0px 0px 8px $looks-light-transparent;
+        box-shadow: 0 0 0 8px rgba(76, 151, 255, 0.12);
     }
 }
 
-.bluetooth-connected-icon {
+.bluetoothConnectedIcon {
     position: absolute;
     top: -5px;
     right: -15px;
     left: -15px;
-    padding: 5px 5px;
-    background-color: $pen-primary;
+    padding: 5px;
+    background-color: $asto-success;
     border-radius: 100%;
-    box-shadow: 0px 0px 0px 4px $pen-transparent;
+    box-shadow: 0 0 0 4px rgba(36, 161, 72, 0.18);
 }
 
 @keyframes wiggle {
-    0% {transform: rotate(3deg) scale(1.05);}
-    25% {transform: rotate(-3deg) scale(1.05);}
-    50% {transform: rotate(5deg) scale(1.05);}
-    75% {transform: rotate(-2deg) scale(1.05);}
-    100% {transform: rotate(0deg) scale(1.05);}
+    0% { transform: rotate(3deg) scale(1.05); }
+    25% { transform: rotate(-3deg) scale(1.05); }
+    50% { transform: rotate(5deg) scale(1.05); }
+    75% { transform: rotate(-2deg) scale(1.05); }
+    100% { transform: rotate(0deg) scale(1.05); }
 }
 
-.bluetooth-centered-icon {
+.bluetoothCenteredIcon {
     position: absolute;
-    padding: 5px 5px;
-    background-color: $looks-secondary;
+    padding: 5px;
+    background-color: $asto-accent-ui;
     border-radius: 100%;
-    box-shadow: 0px 0px 0px 2px $looks-transparent;
+    box-shadow: 0 0 0 2px rgba(76, 151, 255, 0.18);
 }
 
-.peripheral-tile-widgets {
+.peripheralTileWidgets {
     display: flex;
     align-items: center;
 }
 
 .activityArea {
     height: 165px;
-    background-color: $looks-light-transparent;
+    background-color: $asto-surface-subtle;
+    border-radius: $asto-control-radius;
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: .5rem;
+    padding: 0.5rem;
 }
 
-.scratch-link-help {
+.scratchLinkHelp {
     display: flex;
     flex-direction: column;
     justify-content: space-around;
     height: 100%;
-    padding-top: .5rem;
-    padding-bottom: .5rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
 }
 
-.scratch-link-help-step {
+.scratchLinkHelpStep {
     display: flex;
     flex-direction: row;
     justify-content: flex-start;
     align-items: center;
 }
 
-[dir="ltr"] .scratch-link-help-step {
+[dir="ltr"] .scratchLinkHelpStep {
     margin-left: 2.5rem;
 }
 
-[dir="rtl"] .scratch-link-help-step {
+[dir="rtl"] .scratchLinkHelpStep {
     margin-right: 2.5rem;
 }
 
-.scratch-link-icon {
+.scratchLinkIcon {
     max-width: 50px;
 }
 
-.help-step-image {
+.helpStepImage {
     max-width: 40px;
 }
 
-[dir="ltr"] .help-step-image {
+[dir="ltr"] .helpStepImage {
     margin-right: 0.5rem;
 }
 
-[dir="rtl"] .help-step-image {
+[dir="rtl"] .helpStepImage {
     margin-left: 0.5rem;
 }
 
-.help-step-number {
-    background: $pen-tertiary;
+.helpStepNumber {
+    background: $asto-accent-ui;
     border-radius: 100%;
     display: flex;
     justify-content: center;
     align-items: center;
-    color: $ui-white;
-    font-weight: bold;
+    color: #fff;
+    font-weight: 600;
+    font-size: 0.8125rem;
     min-width: 2rem;
     height: 2rem;
 }
 
-[dir="ltr"] .help-step-number {
+[dir="ltr"] .helpStepNumber {
     margin-right: 0.5rem;
 }
 
-[dir="rtl"] .help-step-number {
+[dir="rtl"] .helpStepNumber {
     margin-left: 0.5rem;
 }
 
-.button-row {
-    font-weight: bolder;
+.buttonRow {
+    font-weight: 600;
     text-align: center;
     display: flex;
+    justify-content: center;
 }
 
-.abort-connecting-icon {
+.abortConnectingIcon {
     width: 10px;
     transform: rotate(45deg);
 }
 
-.connection-button {
-    padding: 0.6rem 0.75rem;
-    border-radius: 0.5rem;
-    background: $looks-secondary;
-    color: white;
+.connectionButton {
+    padding: 0 0.9rem;
+    height: $asto-control-height;
+    border-radius: $asto-control-radius;
+    background: $asto-accent-ui;
+    color: #fff;
+    font-family: $asto-font-family;
     font-weight: 600;
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
     margin: 0.25rem;
-    border: none;
+    border: 1px solid $asto-accent-ui;
     cursor: pointer;
     display: flex;
     align-items: center;
 }
 
-.connection-button:disabled {
-    background: $looks-transparent;
+.connectionButton:hover {
+    background: $asto-accent-ui-hover;
+    border-color: $asto-accent-ui-hover;
 }
 
-.segmented-button {
+.connectionButton:disabled {
+    background: $asto-surface-subtle;
+    border-color: $asto-border;
+    color: $asto-text-muted;
+    cursor: default;
+}
+
+.segmentedButton {
     display: flex;
 }
 
-.segmented-button .connection-button:first-of-type {
+.segmentedButton .connectionButton:first-of-type {
     border-top-right-radius: 0;
     border-bottom-right-radius: 0;
     margin-right: 0;
 }
 
-.segmented-button .connection-button:last-of-type {
+.segmentedButton .connectionButton:last-of-type {
     margin-left: 1px;
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
 }
 
-[dir="ltr"] .button-icon-right {
-    margin-left: 0.5rem;
-}
-[dir="rtl"] .button-icon-right {
-    margin-right: 0.5rem;
-}
-
-[dir="ltr"] .button-icon-left {
-    margin-right: 0.5rem;
-}
-
-[dir="rtl"] .button-icon-left {
+[dir="ltr"] .buttonIconRight {
     margin-left: 0.5rem;
 }
 
-/* reverse back arrow icon for RTL, don't reverse other connection icons */
-[dir="rtl"] .button-icon-back {
+[dir="rtl"] .buttonIconRight {
+    margin-right: 0.5rem;
+}
+
+[dir="ltr"] .buttonIconLeft {
+    margin-right: 0.5rem;
+}
+
+[dir="rtl"] .buttonIconLeft {
+    margin-left: 0.5rem;
+}
+
+[dir="rtl"] .buttonIconBack {
     transform: scaleX(-1);
 }
 
-.red-button {
-    background: $red-primary;
+.redButton {
+    background: $asto-danger;
+    border-color: $asto-danger;
 }
 
-.corner-buttons {
+.redButton:hover {
+    background: $asto-danger-hover;
+    border-color: $asto-danger-hover;
+}
+
+.cornerButtons {
     display: flex;
     justify-content: space-between;
     width: 100%;
     padding: 0 1rem;
 }
 
-.bottom-area {
-    background-color: $ui-modal-background;
+.bottomArea {
+    background-color: $asto-surface;
     text-align: center;
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding-top: 1rem;
-    padding-bottom: .75rem;
-    padding-left: .75rem;
-    padding-right: .75rem;
+    padding: 1rem 0.75rem 0.75rem;
 }
 
-.bottom-area .bottom-area-item+.bottom-area-item {
+.bottomArea .bottomAreaItem + .bottomAreaItem {
     margin-top: 1rem;
 }
 
 .instructions {
     text-align: center;
+    color: $asto-text-muted;
+    font-size: 0.8125rem;
 }
 
-.dots-row {
+.dotsRow {
     display: flex;
     flex-direction: row;
     justify-content: center;
     align-items: center;
 }
 
-.dots-holder {
+.dotsHolder {
     display: flex;
     padding: 0.25rem 0.1rem;
     border-radius: 1rem;
-    background: $looks-light-transparent;
+    background: $asto-surface-subtle;
 }
 
-.dots-holder-success {
-    background: $pen-transparent;
+.dotsHolderSuccess {
+    background: rgba(36, 161, 72, 0.16);
 }
 
-.dots-holder-error {
-    background: $error-transparent;
+.dotsHolderError {
+    background: rgba(229, 72, 77, 0.16);
 }
 
 .dot {
@@ -413,34 +445,34 @@
     border-radius: 100%;
 }
 
-.inactive-step-dot {
-    background: $looks-transparent;
+.inactiveStepDot {
+    background: $asto-border-strong;
 }
 
-.active-step-dot {
-    background: $looks-secondary;
+.activeStepDot {
+    background: $asto-accent-ui;
 }
 
-.success-dot {
-    background: $pen-primary;
+.successDot {
+    background: $asto-success;
 }
 
-.error-dot {
-    background: $error-primary;
+.errorDot {
+    background: $asto-danger;
 }
 
-.scratch-link-error {
+.scratchLinkError {
     align-items: center;
     display: flex;
     flex-direction: column;
     justify-content: space-around;
     height: 100%;
-    padding-top: .5rem;
-    padding-bottom: .5rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
     width: 90%;
 }
 
-.scratch-link-error-details {
+.scratchLinkErrorDetails {
     display: flex;
     resize: none;
     height: 60%;

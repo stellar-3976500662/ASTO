@@ -1,14 +1,15 @@
 @import "../../css/colors.css";
+@import "../../css/asto-tokens.css";
 
+/* ASTO: 更改用户名——内容水平/垂直居中，表单与按钮同轴 */
 .modal-content {
     width: 400px;
+    max-width: 100%;
 }
 
 .body {
-    background: $ui-modal-background;
-    padding: 1.5rem 2.25rem;
-    /* ASTO: 窗口比内容大得多时，内容不再缩在左上角——
-       整块水平居中、垂直居中，视觉重心落在窗口正中。 */
+    background: $asto-surface;
+    padding: $asto-content-padding;
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
@@ -16,9 +17,11 @@
     justify-content: center;
     align-items: center;
     overflow-y: auto;
+    color: $asto-text;
+    font-size: 0.875rem;
+    line-height: 1.55;
 }
 
-/* 内容列限宽并居中，文本框/说明/按钮共用同一条中轴 */
 .body > * {
     width: 100%;
     max-width: 26rem;
@@ -26,65 +29,93 @@
 
 .body input[type="checkbox"],
 .body input[type="radio"] {
-    margin: 3px;
+    margin: 0 0.25rem 0 0;
+    accent-color: $asto-accent-ui;
 }
 
-.text-input {
+.textInput {
     margin-bottom: 1rem;
     width: 100%;
-    border: 1px solid $ui-black-transparent;
-    border-radius: 5px;
-    padding: 0 1rem;
-    height: 3rem;
-    color: $text-primary-transparent;
-    font-size: .875rem;
-    background-color: $input-background;
+    box-sizing: border-box;
+    border: 1px solid $asto-border-strong;
+    border-radius: $asto-control-radius;
+    padding: 0 0.75rem;
+    height: 2.5rem;
+    color: $asto-text;
+    font-family: $asto-font-family;
+    font-size: 0.875rem;
+    background-color: $asto-surface;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
-.button-row {
-    font-weight: bolder;
-    /* ASTO: 按钮组跟内容同轴居中 */
+.textInput:focus {
+    outline: none;
+    border-color: $asto-accent-ui;
+    box-shadow: 0 0 0 2px rgba(76, 151, 255, 0.18);
+}
+
+.buttonRow {
+    font-weight: 600;
     display: flex;
     justify-content: center;
     align-items: center;
+    gap: 0.5rem;
     margin-top: 0.5rem;
 }
 
-.button-row button {
-    padding: 0.75rem 1rem;
-    border-radius: 0.25rem;
-    background: white;
-    border: 1px solid $ui-black-transparent;
+.buttonRow button {
+    height: $asto-control-height;
+    padding: 0 0.9rem;
+    border-radius: $asto-control-radius;
+    background: $asto-surface;
+    border: 1px solid $asto-border-strong;
+    font-family: $asto-font-family;
     font-weight: 600;
-    font-size: 0.85rem;
-}
-.button-row button[disabled] {
-    opacity: 0.5;
-}
-[dir="ltr"] .button-row button + button {
-    margin-left: 0.5rem;
-}
-
-[dir="rtl"] .button-row button + button {
-    margin-right: 0.5rem;
-}
-
-.button-row button.ok-button {
-    background: $looks-secondary;
-    border: $looks-secondary;
-    color: white;
-}
-.button-row button.cancel-button {
-    color: black;
-}
-
-.help-text {
-    margin-bottom: 1rem;
-}
-
-.must-change {
-    font-weight: bold;
-}
-.reset-link {
+    font-size: 0.8125rem;
+    color: $asto-text;
     cursor: pointer;
+}
+
+.buttonRow button:hover {
+    background: $asto-surface-subtle;
+}
+
+.buttonRow button[disabled] {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.buttonRow button.okButton {
+    background: $asto-accent-ui;
+    border-color: $asto-accent-ui;
+    color: #fff;
+}
+
+.buttonRow button.okButton:hover {
+    background: $asto-accent-ui-hover;
+    border-color: $asto-accent-ui-hover;
+}
+
+.buttonRow button.cancelButton {
+    color: $asto-text;
+}
+
+.helpText {
+    margin-bottom: 0.75rem;
+    color: $asto-text-muted;
+    font-size: 0.8125rem;
+}
+
+.mustChange {
+    font-weight: 600;
+    color: $asto-text;
+}
+
+.resetLink {
+    color: $asto-accent-ui;
+    cursor: pointer;
+}
+
+.resetLink:hover {
+    text-decoration: underline;
 }

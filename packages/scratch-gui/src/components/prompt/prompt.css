@@ -1,23 +1,23 @@
 @import "../../css/colors.css";
-@import "../../css/units.css";
+@import "../../css/asto-tokens.css";
 
+/* ASTO: 变量/列表输入框——统一 Win11 简洁表单排版 */
 .modal-content {
-    width: 360px;
+    width: 380px;
 }
 
 .body {
-    background: $ui-modal-background;
-    padding: 1.5rem 2.25rem;
-}
-
-.body input[type="checkbox"],
-.body input[type="radio"] {
-    margin: 3px;
+    background: $asto-surface;
+    padding: $asto-content-padding;
+    color: $asto-text;
+    gap: 0.25rem;
 }
 
 .label {
-    font-weight: 500;
-    margin: 0 0 0.75rem;
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: $asto-text;
+    margin: 0 0 0.5rem;
 }
 
 .disabled-label {
@@ -25,70 +25,101 @@
 }
 
 .variable-name-text-input {
-    margin-bottom: 1.5rem;
+    margin-bottom: 1rem;
     width: 100%;
-    border: 1px solid $ui-black-transparent;
-    border-radius: 5px;
-    padding: 0 1rem;
-    height: 3rem;
-    color: $text-primary-transparent;
-    background-color: $input-background;
-    font-size: .875rem;
+    box-sizing: border-box;
+    border: 1px solid $asto-border-strong;
+    border-radius: $asto-control-radius;
+    padding: 0 0.75rem;
+    height: 2.5rem;
+    color: $asto-text;
+    background-color: $asto-surface;
+    font-family: $asto-font-family;
+    font-size: 0.875rem;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.variable-name-text-input:focus {
+    outline: none;
+    border-color: $asto-accent-ui;
+    box-shadow: 0 0 0 2px rgba(76, 151, 255, 0.18);
 }
 
 .info-message {
-    font-weight: normal;
-    font-size: .875rem;
-    margin-bottom: 1.5rem;
+    font-weight: 400;
+    font-size: 0.8125rem;
+    color: $asto-text-muted;
+    margin-bottom: 1rem;
     text-align: center;
 }
 
 .options-row {
     display: flex;
-    font-weight: normal;
+    align-items: center;
+    font-weight: 400;
+    font-size: 0.8125rem;
+    color: $asto-text;
     justify-content: space-between;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1rem;
+}
+
+.body input[type="checkbox"],
+.body input[type="radio"] {
+    margin: 0 0.25rem 0 0;
+    accent-color: $asto-accent-ui;
 }
 
 .button-row {
-    font-weight: bolder;
-    text-align: right;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
 }
 
 .button-row button {
-    padding: 0.75rem 1rem;
-    border-radius: 0.25rem;
-    background: white;
-    color: black;
-    border: 1px solid $ui-black-transparent;
+    min-width: 5rem;
+    height: $asto-control-height;
+    padding: 0 0.9rem;
+    border-radius: $asto-control-radius;
+    background: $asto-surface;
+    color: $asto-text;
+    border: 1px solid $asto-border-strong;
+    font-family: $asto-font-family;
     font-weight: 600;
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
+    cursor: pointer;
 }
 
-.button-row button.ok-button {
-    background: $looks-secondary;
-    border: $looks-secondary;
-    color: white;
+.button-row button:hover {
+    background: $asto-surface-subtle;
 }
 
-[dir="ltr"] .button-row button + button {
-    margin-left: 0.5rem;
+.button-row button.okButton {
+    background: $asto-accent-ui;
+    border-color: $asto-accent-ui;
+    color: #fff;
 }
 
-[dir="rtl"] .button-row button + button {
-    margin-right: 0.5rem;
+.button-row button.okButton:hover {
+    background: $asto-accent-ui-hover;
+    border-color: $asto-accent-ui-hover;
 }
 
 .cloud-option {
-    display:flex;
-    border-top: 1px dashed $ui-black-transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-top: 1px solid $asto-border;
     overflow: visible;
-    padding: 1rem 0;
+    padding: 0.875rem 0 0.25rem;
     text-align: center;
     width: 100%;
-    margin: 0 auto;
+    margin: 0.25rem auto 0;
+    font-size: 0.8125rem;
+    color: $asto-text-muted;
 }
 
 .cloud-option-text {
-    opacity: .5;
+    opacity: 0.8;
 }

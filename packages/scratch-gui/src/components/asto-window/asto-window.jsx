@@ -41,6 +41,7 @@ class AstoWindow extends React.Component {
             closing: false,
             minimizing: false,
             restoring: false,
+            animating: false,
             active: true,
             z: AstoWindow.topZ++,
             // 标题是 React 节点（FormattedMessage 等）时，渲染后回读文本，
@@ -51,6 +52,7 @@ class AstoWindow extends React.Component {
         this.currentX = typeof props.initialX === 'number' ? props.initialX : 0;
         this.currentY = typeof props.initialY === 'number' ? props.initialY : 0;
         this.openTimer = null;
+        this.motionRaf = null;
         this.motionTimer = null;
         this.closeTimer = null;
         this.minTimer = null;
@@ -133,6 +135,7 @@ class AstoWindow extends React.Component {
         window.removeEventListener('pointercancel', this.onPointerUp);
         window.removeEventListener('keydown', this.onKeyDown);
         if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+        if (this.motionRaf !== null) cancelAnimationFrame(this.motionRaf);
         [this.openTimer, this.motionTimer, this.closeTimer, this.minTimer].forEach(timer => {
             if (timer !== null) clearTimeout(timer);
         });
@@ -197,24 +200,32 @@ class AstoWindow extends React.Component {
         this.setStageMotion(on);
     }
 
-    /** 最大化/还原时给矩形变化加过渡；拖拽时不会用到，保持跟手 */
+    /**
+     * 最大化/还原时给矩形变化加过渡；拖拽时不会用到，保持跟手。
+     *
+     * animating 必须由 React state 渲染进 className：以前用 classList.add 手动挂类，
+     * 随后的 setState 改变 maximized 时 React 会全量重写 className，把 animating 冲掉，
+     * 于是 CSS transition 从未生效，表现为「最大化直接跳过去、没有动画」。
+     * 分两帧：先挂过渡类并强制回流让浏览器记住旧矩形，再提交新矩形。
+     */
     runMotion (update) {
-        const el = this.windowRef.current;
-        if (el) {
-            el.classList.add(styles.animating);
-            // 强制读一次布局，让浏览器先记住“过渡前”的位置，
-            // 否则加类和改位置的同一帧里过渡不会被触发（最大化会直接跳过去）。
-            void el.offsetWidth;
-        }
+        if (this.motionTimer !== null) clearTimeout(this.motionTimer);
+        if (this.motionRaf !== null) cancelAnimationFrame(this.motionRaf);
         // ASTO: 最大化/还原有矩形过渡动画，期间护住舞台 canvas
         this.setStageMotion(true);
-        this.setState(update, () => {
-            if (this.motionTimer !== null) clearTimeout(this.motionTimer);
-            this.motionTimer = setTimeout(() => {
-                if (this.windowRef.current) this.windowRef.current.classList.remove(styles.animating);
-                this.setStageMotion(false);
-                this.motionTimer = null;
-            }, MOTION_MS);
+        this.setState({animating: true}, () => {
+            const el = this.windowRef.current;
+            if (el) void el.offsetWidth;
+            this.motionRaf = requestAnimationFrame(() => {
+                this.motionRaf = null;
+                this.setState(update, () => {
+                    this.motionTimer = setTimeout(() => {
+                        this.setState({animating: false});
+                        this.setStageMotion(false);
+                        this.motionTimer = null;
+                    }, MOTION_MS);
+                });
+            });
         });
     }
 
@@ -457,7 +468,7 @@ class AstoWindow extends React.Component {
     }
 
     render () {
-        const {x, y, w, h, minimized, maximized, closing, minimizing, restoring, active, z} = this.state;
+        const {x, y, w, h, minimized, maximized, closing, minimizing, restoring, animating, active, z} = this.state;
         // ASTO: 最小化动画结束后窗口完全隐藏，收进左侧标签栏
         if (minimized) return null;
         // ASTO: 位置走合成层 transform（不碰 left/top 重排），
@@ -482,7 +493,8 @@ class AstoWindow extends React.Component {
                         [styles.maximized]: maximized,
                         [styles.closing]: closing,
                         [styles.minimizing]: minimizing,
-                        [styles.restoring]: restoring
+                        [styles.restoring]: restoring,
+                        [styles.animating]: animating
                     })}
                     ref={this.windowRef}
                     style={style}

@@ -27,7 +27,8 @@
 .window.animating {
     transition: transform $asto-duration-base $asto-ease-out,
                 width $asto-duration-base $asto-ease-out,
-                height $asto-duration-base $asto-ease-out;
+                height $asto-duration-base $asto-ease-out,
+                border-radius $asto-duration-base $asto-ease-out;
 }
 
 /* ASTO: 拖拽期间去掉大范围阴影，避免移动时反复重绘压到 WebGL 舞台 */

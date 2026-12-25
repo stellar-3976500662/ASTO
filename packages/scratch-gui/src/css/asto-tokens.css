@@ -23,3 +23,22 @@ $asto-duration-base: 220ms;
 
 /* 字体：中文优先微软雅黑，和 Windows 原生界面同族 */
 $asto-font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+
+/* 弹窗内容区配色：中性灰阶 + 跟随编辑器的品牌蓝，不做花哨渐变 */
+$asto-surface: #fff;
+$asto-surface-subtle: #f7f8fa;
+$asto-border: #dfe3e8;
+$asto-border-strong: #c6ccd4;
+$asto-text: #1f2329;
+$asto-text-muted: #5c626b;
+$asto-accent-ui: var(--looks-secondary, #4c97ff);
+$asto-accent-ui-hover: #3d86ea;
+$asto-danger: #e5484d;
+$asto-danger-hover: #d63b40;
+$asto-success: #24a148;
+
+/* 内容区控件尺寸与间距 */
+$asto-control-radius: 0.4rem;
+$asto-control-height: 2.25rem;
+$asto-content-padding: 1.25rem 1.5rem;
+$asto-content-gap: 0.875rem;

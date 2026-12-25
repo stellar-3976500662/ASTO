@@ -224,11 +224,10 @@ class AstoWindow extends React.Component {
         if (!el) return;
         if ('x' in rect) this.currentX = rect.x;
         if ('y' in rect) this.currentY = rect.y;
-        // ASTO: 用 left/top 移动窗口，不用 translate3d。
-        // 本项目在云桌面/软件渲染下跑，transform 会把窗口提升成独立合成层，
-        // 舞台的 WebGL 画面与这层混合时就会出现黑块/撕裂——普通定位最稳。
-        el.style.left = `${this.currentX}px`;
-        el.style.top = `${this.currentY}px`;
+        // ASTO: 用合成层位移移动窗口，不再每帧改 left/top。
+        // 学习 Bilup：弹窗不动用页面重排时，软件合成器不会在舞台 WebGL 画布上
+        // 反复计算「扫过的损伤矩形」，也就不会出现划过即变黑/透明的空洞。
+        el.style.transform = `translate3d(${this.currentX}px, ${this.currentY}px, 0)`;
         if ('w' in rect) el.style.width = `${rect.w}px`;
         if ('h' in rect) el.style.height = `${rect.h}px`;
     }
@@ -461,10 +460,12 @@ class AstoWindow extends React.Component {
         const {x, y, w, h, minimized, maximized, closing, minimizing, restoring, active, z} = this.state;
         // ASTO: 最小化动画结束后窗口完全隐藏，收进左侧标签栏
         if (minimized) return null;
-        // ASTO: 位置用 left/top（不用 transform），最大化矩形走同一套过渡。
+        // ASTO: 位置走合成层 transform（不碰 left/top 重排），
+        // 最大化/还原时对 transform 与尺寸一起做过渡。
         const style = {
-            left: x || 0,
-            top: y || 0,
+            left: 0,
+            top: 0,
+            transform: `translate3d(${x || 0}px, ${y || 0}px, 0)`,
             width: w,
             height: h,
             zIndex: z

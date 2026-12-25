@@ -18,21 +18,21 @@
 }
 
 /*
- * ASTO: 这里不再用 will-change / transform 提升合成层。
- * 软件渲染下把窗口提升成独立层，与舞台 WebGL 画面合成时会出黑块，
- * 位置移动一律走 left/top，代价是每帧重绘，但绝不花屏。
+ * ASTO: 窗口位置走 transform 合成层位移，避免 left/top 每帧重排。
+ * 这样弹窗拖过舞台时，软件合成器只做整层贴图，不会在 WebGL 画布上
+ * 留下「扫过的损伤矩形」空洞；常驻 will-change 仍不加，只在动画/拖拽时启用。
  */
 
-/* ASTO: 最大化/还原的矩形过渡（left/top/尺寸一起过渡）。拖拽时由 .dragging 关掉，保证跟手。 */
+/* ASTO: 最大化/还原的矩形过渡（transform/尺寸一起过渡）。拖拽时由 .dragging 关掉，保证跟手。 */
 .window.animating {
-    transition: left $asto-duration-base $asto-ease-out,
-                top $asto-duration-base $asto-ease-out,
+    transition: transform $asto-duration-base $asto-ease-out,
                 width $asto-duration-base $asto-ease-out,
                 height $asto-duration-base $asto-ease-out;
 }
 
 /* ASTO: 拖拽期间去掉大范围阴影，避免移动时反复重绘压到 WebGL 舞台 */
-.window.dragging {
+.window.dragging,
+.window.animating {
     box-shadow: none;
 }
 

@@ -984,6 +984,20 @@ class RenderWebGL extends EventEmitter {
     }
 
     /**
+     * ASTO: 无条件重绘整帧并把完整画面提交给合成器。
+     *
+     * draw() 只在 dirty 为 true 时工作（Scratch 项目静止时 dirty 恒为 false）。
+     * 当可拖动弹窗作为独立合成层扫过舞台时，软件合成器会丢弃 WebGL canvas 的
+     * 已提交纹理；此时画布内容已经没了，但 renderer 并不知道，draw() 会直接返回。
+     * forceDraw() 把画布标脏并走完整的 clear + 绘制流程，确保每次调用都真正向
+     * 浏览器提交一帧完整画面，让被擦掉的区域立刻恢复。
+     */
+    forceDraw () {
+        this.dirty = true;
+        this.draw();
+    }
+
+    /**
      * Get the precise bounds for a Drawable.
      * @param {int} drawableID ID of Drawable to get bounds for.
      * @return {object} Bounds for a tight box around the Drawable.

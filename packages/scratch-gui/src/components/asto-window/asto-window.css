@@ -252,6 +252,19 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    /* ASTO: 内容画面不透明且独立成层。
+       插件/打包器弹窗的内容是 iframe，天然拥有独立合成 surface，拖动时
+       整块贴图，不会擦伤舞台 WebGL 画布；普通弹窗过去内容透明且参与主文档
+       混合，拖动时被软件合成卷进局部损伤重绘。给内容层实底 + 绘制隔离后，
+       两者在合成器眼里行为一致。 */
+    background-color: var(--ui-white);
+    isolation: isolate;
+}
+
+/* 仅在拖动/最大化动画期间把内容层提升为独立合成层，平时不占显存 */
+.window.dragging .content,
+.window.animating .content {
+    will-change: transform;
 }
 
 /* 右下角缩放手柄 */

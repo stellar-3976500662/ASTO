@@ -12,7 +12,6 @@ class Modal extends React.Component {
             'addEventListeners',
             'removeEventListeners',
             'handlePopState',
-            'handleKeyDown',
             'pushHistory'
         ]);
         this.addEventListeners();
@@ -27,20 +26,13 @@ class Modal extends React.Component {
     }
     addEventListeners () {
         window.addEventListener('popstate', this.handlePopState);
-        window.addEventListener('keydown', this.handleKeyDown);
     }
     removeEventListeners () {
         window.removeEventListener('popstate', this.handlePopState);
-        window.removeEventListener('keydown', this.handleKeyDown);
     }
     handlePopState () {
         // Whenever someone navigates, we want to be closed
         this.props.onRequestClose();
-    }
-    handleKeyDown (e) {
-        if (e.key === 'Escape' && this.props.onRequestClose) {
-            this.props.onRequestClose();
-        }
     }
     get id () {
         return `modal-${this.props.id}`;

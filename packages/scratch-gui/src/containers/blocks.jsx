@@ -9,7 +9,6 @@ import VMScratchBlocks from '../lib/blocks';
 import VM from 'scratch-vm';
 
 import log from '../lib/log.js';
-import {getCollabEngine} from '../lib/asto-collab';
 import Prompt from './prompt.jsx';
 import BlocksComponent from '../components/blocks/blocks.jsx';
 import ExtensionLibrary from './extension-library.jsx';
@@ -90,7 +89,6 @@ const DroppableBlocks = DropAreaHOC([
 class Blocks extends React.Component {
     constructor (props) {
         super(props);
-        this.collabEngine = getCollabEngine();
         this.ScratchBlocks = VMScratchBlocks(props.vm, false);
 
         window.ScratchBlocks = this.ScratchBlocks;
@@ -159,7 +157,6 @@ class Blocks extends React.Component {
             {
                 rtl: this.props.isRtl,
                 toolbox: this.props.toolboxXML,
-                readOnly: this.isCollabReadOnly(),
                 colours: this.props.theme.getBlockColors(),
                 grid: {
                     colour: this.props.theme.getBlockColors().gridColor
@@ -233,14 +230,6 @@ class Blocks extends React.Component {
 
         gentlyRequestPersistentStorage();
 
-        // ASTO: 订阅协作状态，动态切换工作区只读（参观模式 / 无放置积木权限）
-        this.unsubCollab = this.collabEngine.subscribe(() => {
-            const ro = this.isCollabReadOnly();
-            if (ro !== this._lastReadOnly && this.workspace) {
-                this._lastReadOnly = ro;
-                try { this.workspace.setReadOnly(ro); } catch (e) { /* ignore */ }
-            }
-        });
     }
     shouldComponentUpdate (nextProps, nextState) {
         return (
@@ -255,20 +244,7 @@ class Blocks extends React.Component {
             this.props.customStageSize !== nextProps.customStageSize
         );
     }
-    isCollabReadOnly () {
-        const e = this.collabEngine;
-        return !!(e && e.role === 'guest' &&
-            (e.config.type === 'view' || (e.me && e.me.permissions && e.me.permissions.placeBlock === false)));
-    }
-
     componentDidUpdate (prevProps) {
-        // ASTO: 协作只读状态动态切换（参观模式 / 无放置积木权限）
-        const ro = this.isCollabReadOnly();
-        if (ro !== this._lastReadOnly && this.workspace) {
-            this._lastReadOnly = ro;
-            try { this.workspace.setReadOnly(ro); } catch (e) { /* ignore */ }
-        }
-
         // If any modals are open, call hideChaff to close z-indexed field editors
         if (this.props.anyModalVisible && !prevProps.anyModalVisible) {
             this.ScratchBlocks.hideChaff();
@@ -310,7 +286,6 @@ class Blocks extends React.Component {
         }
     }
     componentWillUnmount () {
-        if (this.unsubCollab) this.unsubCollab();
         this.detachVM();
         this.unmounted = true;
         this.workspace.dispose();

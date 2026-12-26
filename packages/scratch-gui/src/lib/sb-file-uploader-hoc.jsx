@@ -7,7 +7,6 @@ import log from '../lib/log';
 import sharedMessages from './shared-messages';
 import {setFileHandle, setProjectError} from '../reducers/tw';
 import {getShowOpenFilePicker} from './tw-file-system-access';
-import {canLoadLocalProject as collabCanLoadLocal} from './asto-collab-bridge';
 
 import {
     LoadingState,
@@ -113,12 +112,6 @@ const SBFileUploaderHOC = function (WrappedComponent) {
 
         // step 1: this is where the upload process begins
         handleStartSelectingFileUpload () {
-            // ASTO: 协作成员端禁止加载自己的作品
-            if (!collabCanLoadLocal()) {
-                // eslint-disable-next-line no-alert
-                alert('协作中不能加载自己的作品，作品由房主同步');
-                return;
-            }
             this.expectingFileUploadFinish = true;
             this.createFileObjects(); // go to step 2
         }

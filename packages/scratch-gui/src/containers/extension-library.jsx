@@ -4,7 +4,6 @@ import React from 'react';
 import VM from 'scratch-vm';
 import {defineMessages, injectIntl, intlShape} from 'react-intl';
 import log from '../lib/log';
-import {can as collabCan, isCollabActive} from '../lib/asto-collab-bridge';
 
 import extensionLibraryContent, {
     galleryError,
@@ -280,12 +279,6 @@ class ExtensionLibrary extends React.PureComponent {
         const files = Array.from((e.target && e.target.files) || []);
         e.target.value = '';
         if (!files.length) return;
-        // ASTO: 协作成员端禁止上传/加载个人拓展
-        if (isCollabActive() && !collabCan('loadExtension')) {
-            // eslint-disable-next-line no-alert
-            alert('当前房间权限不允许加载拓展');
-            return;
-        }
         const jsFile = files.find(f => /\.js$/i.test(f.name));
         const coverFile = files.find(f => /^image\//i.test(f.type));
         if (!jsFile) {
@@ -345,13 +338,6 @@ class ExtensionLibrary extends React.PureComponent {
 
     handleItemSelect (item) {
         if (item.href) {
-            return;
-        }
-
-        // ASTO: 协作成员端权限拦截 —— 无「加载拓展」权限时禁止加载
-        if (isCollabActive() && !collabCan('loadExtension')) {
-            // eslint-disable-next-line no-alert
-            alert('当前房间权限不允许加载拓展');
             return;
         }
 

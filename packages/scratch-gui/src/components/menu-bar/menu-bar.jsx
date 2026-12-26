@@ -28,7 +28,6 @@ import DeletionRestorer from '../../containers/deletion-restorer.jsx';
 import TurboMode from '../../containers/turbo-mode.jsx';
 import MenuBarHOC from '../../containers/menu-bar-hoc.jsx';
 import SettingsMenu from './settings-menu.jsx';
-import AstoCollabWindow from '../asto-collab/asto-collab-window.jsx';
 import {emit as busEmit} from '../../lib/asto-tools-bus';
 
 import FramerateChanger from '../../containers/tw-framerate-changer.jsx';
@@ -286,7 +285,7 @@ class MenuBar extends React.Component {
         this.props.onClickDesktopSettings();
         this.props.onRequestCloseSettings();
     }
-    /** ASTO: 实时协作——打开自研协作窗口（不加载拓展） */
+    /** 实时协作——打开 Bilup 协作窗口（传输走 ASTO MQTT 节点） */
     handleClickCollab () {
         this.props.onRequestCloseTools && this.props.onRequestCloseTools();
         busEmit('collab:open');
@@ -1151,7 +1150,6 @@ class MenuBar extends React.Component {
                 </div>
 
                 {/* ASTO: 实时协作弹窗（由工具菜单触发） */}
-                <AstoCollabWindow />
 
                 <div className={styles.accountInfoGroup}>
                     <TWSaveStatus

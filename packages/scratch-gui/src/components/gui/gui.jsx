@@ -19,9 +19,7 @@ import Loader from '../loader/loader.jsx';
 import Box from '../box/box.jsx';
 import AstoWindow from '../asto-window/asto-window.jsx';
 import AstoMinimizedTabs from '../asto-window/asto-minimized-tabs.jsx';
-import AstoCollabChat, {AstoCollabChatButton} from '../asto-collab/asto-collab-chat.jsx';
-import AstoCollabAisle from '../asto-collab/asto-collab-aisle.jsx';
-import AstoCollabBridge from '../asto-collab/asto-collab-bridge.jsx';
+import BilupCollabModal from '../bilup-collab-modal/bilup-collab-modal.jsx';
 import AstoMusicSpectrum from '../asto-music-box/asto-music-spectrum.jsx';
 import AstoMusicBox from '../asto-music-box/asto-music-box.jsx';
 import {closeAstoWindow} from '../../reducers/asto-windows';
@@ -530,8 +528,6 @@ const GUIComponent = props => {
                                     </Tab>
                                     {/* ASTO: 最小化弹窗收进左侧标签栏 */}
                                     <AstoMinimizedTabs />
-                                    {/* ASTO: 协作消息按钮（仅协作中显示） */}
-                                    <AstoCollabChatButton />
                                 </TabList>
                                 <TabPanel className={tabClassNames.tabPanel}>
                                     <Box className={styles.blocksWrapper}>
@@ -598,10 +594,8 @@ const GUIComponent = props => {
                     </Box>
                 </Box>
                 <DragLayer />
-                {/* ASTO: 实时协作桥接 / 聊天 / 灵动岛 */}
-                <AstoCollabBridge />
-                <AstoCollabChat />
-                <AstoCollabAisle />
+                {/* Bilup 实时协作（ASTO MQTT 节点） */}
+                <BilupCollabModal vm={vm} />
                 {/* ASTO: 八音盒弹窗（内嵌 rsmisic 站点，无灵动岛） */}
                 <AstoMusicBox />
             </Box>

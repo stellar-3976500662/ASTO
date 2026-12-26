@@ -4,7 +4,6 @@ import React from 'react';
 import {connect} from 'react-redux';
 import {projectTitleInitialState, setProjectTitle} from '../reducers/project-title';
 import downloadBlob from '../lib/download-blob';
-import {guardDownload as collabGuardDownload} from '../lib/asto-collab-bridge';
 import {setProjectUnchanged} from '../reducers/project-changed';
 import {showStandardAlert, showAlertWithTimeout} from '../reducers/alerts';
 import {setFileHandle} from '../reducers/tw';
@@ -90,9 +89,7 @@ class SB3Downloader extends React.Component {
         this.startedSaving();
         this.props.saveProjectSb3().then(content => {
             this.finishedSaving();
-            // ASTO: 参观模式下下载到乱码文件
-            const finalContent = collabGuardDownload(content);
-            downloadBlob(this.props.projectFilename, finalContent);
+            downloadBlob(this.props.projectFilename, content);
         });
     }
     async saveAsNew () {

@@ -600,8 +600,19 @@ Blockly.Xml.domToBlock = function(xmlBlock, workspace) {
       for (var i = blocks.length - 1; i >= 0; i--) {
         blocks[i].initSvg();
       }
-      for (var i = blocks.length - 1; i >= 0; i--) {
-        blocks[i].render(false);
+      // ASTO: stream huge stacks instead of rendering them all synchronously.
+      if (blocks.length > 400 && workspace.queueBlockRender) {
+        var immediate = Math.min(80, blocks.length);
+        for (var r = blocks.length - 1; r >= blocks.length - immediate; r--) {
+          blocks[r].render(false);
+        }
+        if (immediate < blocks.length) {
+          workspace.queueBlockRender(blocks.slice(0, blocks.length - immediate).reverse());
+        }
+      } else {
+        for (var i = blocks.length - 1; i >= 0; i--) {
+          blocks[i].render(false);
+        }
       }
       // Populating the connection database may be deferred until after the
       // blocks have rendered.

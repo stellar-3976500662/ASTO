@@ -2,6 +2,16 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import {injectIntl, intlShape} from 'react-intl';
 
+import EveryUser from '@icon-park/react/es/icons/EveryUser';
+import Setting from '@icon-park/react/es/icons/Setting';
+import Close from '@icon-park/react/es/icons/Close';
+import Edit from '@icon-park/react/es/icons/Edit';
+import Caution from '@icon-park/react/es/icons/Caution';
+import Crown from '@icon-park/react/es/icons/Crown';
+import User from '@icon-park/react/es/icons/User';
+import Logout from '@icon-park/react/es/icons/Logout';
+import Link from '@icon-park/react/es/icons/Link';
+
 import AstoWindow from '../asto-window/asto-window.jsx';
 import {on as busOn} from '../../lib/asto-tools-bus';
 import AddonHooks from '../../addons/hooks.js';
@@ -41,48 +51,32 @@ function loadServerConfig () {
     return Object.assign({}, DEFAULT_PEER_CONFIG);
 }
 
-/* ---------- Bilup 协作弹窗使用的线性图标 ---------- */
-const Icon = ({kind, size = 16, className}) => (
-    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {kind === 'collab' && (
-            <g>
-                <circle cx="9" cy="8" r="3.2" />
-                <path d="M3 19c0-3.1 2.7-5.2 6-5.2 1.4 0 2.7.3 3.8.9" />
-                <circle cx="17" cy="10" r="2.5" />
-                <path d="M15 15.2c2.8-.3 5.5 1.2 5.5 3.8" />
-            </g>
-        )}
-        {kind === 'settings' && (
-            <g>
-                <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2 2-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21h-2.8v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1-2-2 .1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3v-2.8h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 2-2 .1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.6V3h2.8v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1 2 2-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.6 1H21v2.8h-.1a1.7 1.7 0 0 0-1.5 1.2z" />
-            </g>
-        )}
-        {kind === 'close' && <path d="M6 6l12 12M18 6L6 18" />}
-        {kind === 'edit' && <path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z" />}
-        {kind === 'warning' && (
-            <g>
-                <path d="M10.3 3.9 2.4 17.4A2 2 0 0 0 4.1 20.4h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
-                <path d="M12 9v4M12 17h.01" />
-            </g>
-        )}
-        {kind === 'crown' && <path d="M3 7l4 4 5-6 5 6 4-4-2 11H5L3 7z" />}
-        {kind === 'user' && (
-            <g>
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
-            </g>
-        )}
-        {kind === 'kick' && <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />}
-        {kind === 'link' && (
-            <g>
-                <path d="M10 13a5 5 0 0 0 7.1 0l2.1-2.1a5 5 0 0 0-7.1-7.1L10.7 5.2" />
-                <path d="M14 11a5 5 0 0 0-7.1 0L4.8 13.1a5 5 0 0 0 7.1 7.1l1.4-1.4" />
-            </g>
-        )}
-    </svg>
-);
+/* ---------- Bilup 协作弹窗使用的线性图标：全部取自 IconPark 官方 outline 图标 ---------- */
+const ICONS = {
+    collab: EveryUser,
+    settings: Setting,
+    close: Close,
+    edit: Edit,
+    warning: Caution,
+    crown: Crown,
+    user: User,
+    kick: Logout,
+    link: Link
+};
+
+const Icon = ({kind, size = 16, className}) => {
+    const IconPark = ICONS[kind] || ICONS.collab;
+    return (
+        <IconPark
+            className={className}
+            size={size}
+            strokeWidth={6}
+            theme="outline"
+            aria-hidden="true"
+            focusable="false"
+        />
+    );
+};
 Icon.propTypes = {kind: PropTypes.string, size: PropTypes.number, className: PropTypes.string};
 
 /**
@@ -112,6 +106,8 @@ class BilupCollabModal extends React.Component {
             userActivity: {},
             username: loadUsername()
         };
+        this._urlRoom = urlRoom || '';
+        this._autoJoinDone = false;
         this._autoJoinKey = null;
         this._attachTimer = null;
         this._events = [];
@@ -297,7 +293,10 @@ class BilupCollabModal extends React.Component {
     }
 
     handleRoomIdChange (e) {
-        this.setState({roomId: e.target.value});
+        const roomId = e.target.value;
+        // 仅保存输入，不再在每次输入时自动搜索/加入房间
+        this._autoJoinKey = `${roomId.trim()}-${this.state.username}`;
+        this.setState({roomId, error: null, connectionError: null});
     }
 
     handleRoomIdKeyPress (e) {
@@ -310,6 +309,7 @@ class BilupCollabModal extends React.Component {
             this.setState({error: '请输入房间 ID'});
             return;
         }
+        this._autoJoinDone = true;
         this._autoJoinKey = `${roomId}-${this.state.username}`;
         this.setState({isConnecting: true, connectionStep: 'connecting', error: null});
         try {
@@ -329,6 +329,7 @@ class BilupCollabModal extends React.Component {
 
     async handleCreateRoom () {
         const roomId = this.state.roomId.trim() || this.generateRoomCode();
+        this._autoJoinDone = true;
         this._autoJoinKey = `${roomId}-${this.state.username}`;
         this.setState({isConnecting: true, connectionStep: 'connecting', error: null});
         try {
@@ -347,6 +348,7 @@ class BilupCollabModal extends React.Component {
 
     handleLeaveRoom () {
         this.service.disconnect();
+        this._autoJoinDone = true;
         this._autoJoinKey = null;
         const url = new URL(window.location.href);
         url.searchParams.delete('room');
@@ -413,13 +415,13 @@ class BilupCollabModal extends React.Component {
     }
 
     maybeAutoJoin () {
+        // 仅对带 ?room=xxx 打开的链接自动加入一次；手动输入房间号绝不自动搜索/加入
+        if (this._autoJoinDone || !this._urlRoom) return;
         const {roomId, isConnecting, username} = this.state;
-        if (!roomId || isConnecting || this.service.roomId) return;
-        const key = `${roomId}-${username}`;
-        if (this._autoJoinKey !== key) {
-            this._autoJoinKey = key;
-            this.attemptAutoJoin(roomId, username);
-        }
+        if (roomId !== this._urlRoom || isConnecting || this.service.roomId) return;
+        this._autoJoinDone = true;
+        this._autoJoinKey = `${roomId}-${username}`;
+        this.attemptAutoJoin(roomId, username);
     }
 
     async attemptAutoJoin (roomId, username) {

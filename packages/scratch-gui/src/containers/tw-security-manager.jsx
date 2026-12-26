@@ -14,6 +14,17 @@ import {getPersistedUnsandboxed, setPersistedUnsandboxed} from '../lib/tw-persis
  */
 const extensionsTrustedByUser = new Set();
 
+/**
+ * ASTO: "同意全部" for the current project session. Reset whenever a project
+ * is disposed so permissions never leak across projects.
+ */
+let allowAllPermissions = false;
+/**
+ * ASTO: 点「同意全部」时弹窗里的沙盒开关状态（true = 不开启沙盒）。
+ * 后续所有免询问扩展都按这个开关决定运行模式。
+ */
+let allowAllUnsandboxed = false;
+
 const manuallyTrustExtension = url => {
     extensionsTrustedByUser.add(url);
 };
@@ -30,8 +41,12 @@ const isTrustedExtension = url => (
     // For development.
     url.startsWith('http://localhost:8000/') ||
 
-    // ASTO: 内置拓展与个人拓展库都从本地加载，同源可信，走无沙盒模式。
-    url.includes('/asto-extensions/') ||
+    // ASTO: 接入的 Scratch 系编辑器公开扩展库，与 TurboWarp 官方库同级可信。
+    url.startsWith('https://extensions.02engine.02studio.xyz/') ||
+    url.startsWith('https://editors.astras.top/extensions/') ||
+    url.startsWith('https://mistiumextensions.02studio.xyz/') ||
+    url.startsWith('https://sharkpoolextensions.02studio.xyz/') ||
+    url.startsWith('https://extensions.penguinmod.com/') ||
     url.startsWith('blob:') ||
 
     extensionsTrustedByUser.has(url)
@@ -134,6 +149,9 @@ let allowedNotify = false;
 let allowedGeolocation = false;
 
 const resetPermissions = () => {
+    allowAllPermissions = false;
+    allowAllUnsandboxed = false;
+    extensionsTrustedByUser.clear();
     fetchHostsTrustedByUser.clear();
     embedHostsTrustedByUser.clear();
     allowedAudio = false;
@@ -164,6 +182,8 @@ class TWSecurityManagerComponent extends React.Component {
         bindAll(this, [
             'handleAllowed',
             'handleDenied',
+            'handleAllowAll',
+            'handleChangeUnsandboxed',
             'handleRuntimeDisposed'
         ]);
         bindAll(this, SECURITY_MANAGER_METHODS);
@@ -268,11 +288,40 @@ class TWSecurityManagerComponent extends React.Component {
         this.state.callback(false);
     }
 
+    handleAllowAll () {
+        allowAllPermissions = true;
+        const data = this.state.data || {};
+        // ASTO: 只有扩展权限弹窗带 unsandboxed 开关，按本次选择统一决定后续全部扩展的沙盒模式。
+        // 勾选「在非沙盒环境下运行」→ 后续全部免沙盒；未勾选（开启沙盒）→ 后续全部 iframe 沙盒。
+        // 其它权限弹窗（网络/剪贴板等）不带该字段，沿用已选模式。
+        if (typeof data.unsandboxed === 'boolean') {
+            const unsandboxed = data.unsandboxed;
+            allowAllUnsandboxed = unsandboxed;
+            setPersistedUnsandboxed(unsandboxed);
+            if (unsandboxed && data.url) {
+                manuallyTrustExtension(data.url);
+            }
+        }
+        this.handleAllowed();
+    }
+
     /**
      * @param {string} url The extension's URL
      * @returns {string} The VM worker mode to use
      */
     getSandboxMode (url) {
+        // 工程标签里手写的代码扩展会以 data:text/javascript 注入作品，
+        // 这类本地代码必须无沙盒运行，否则应用后 Scratch.extensions.unsandboxed 为 false 抛错。
+        if (String(url || '').startsWith('data:text/javascript')) {
+            log.info(`Loading project code extension ${url.slice(0, 48)}... unsandboxed`);
+            return 'unsandboxed';
+        }
+        // ASTO: 「同意全部」一旦生效，后续所有第三方扩展都严格按当时的沙盒选择执行。
+        if (allowAllPermissions) {
+            const mode = allowAllUnsandboxed ? 'unsandboxed' : 'iframe';
+            log.info(`Loading extension ${url} ${mode} (allow all)`);
+            return mode;
+        }
         if (isTrustedExtension(url)) {
             log.info(`Loading extension ${url} unsandboxed`);
             return 'unsandboxed';
@@ -295,29 +344,26 @@ class TWSecurityManagerComponent extends React.Component {
      * @returns {Promise<boolean>} Whether the extension can be loaded
      */
     async canLoadExtensionFromProject (url) {
-        if (isTrustedExtension(url)) {
+        if (allowAllPermissions || isTrustedExtension(url)) {
             log.info(`Loading extension ${url} automatically`);
             return true;
         }
         const {showModal} = await this.acquireModalLock();
-        if (url.startsWith('data:')) {
-            const allowed = await showModal(SecurityModals.LoadExtension, {
-                url,
-                unsandboxed: getPersistedUnsandboxed(),
-                onChangeUnsandboxed: this.handleChangeUnsandboxed.bind(this)
-            });
-            if (allowed) {
-                setPersistedUnsandboxed(this.state.data.unsandboxed);
-            }
-            if (allowed && this.state.data.unsandboxed) {
+        // ASTO: 所有扩展权限弹窗都提供沙盒开关，按当前开关决定该扩展（以及
+        // 「同意全部」时后续全部扩展）的沙盒模式。
+        const allowed = await showModal(SecurityModals.LoadExtension, {
+            url,
+            unsandboxed: getPersistedUnsandboxed(),
+            onChangeUnsandboxed: this.handleChangeUnsandboxed
+        });
+        const unsandboxed = Boolean(this.state.data && this.state.data.unsandboxed);
+        if (allowed) {
+            setPersistedUnsandboxed(unsandboxed);
+            if (unsandboxed) {
                 manuallyTrustExtension(url);
             }
-            return allowed;
         }
-        return showModal(SecurityModals.LoadExtension, {
-            url,
-            unsandboxed: false
-        });
+        return allowed;
     }
 
     /**
@@ -329,7 +375,7 @@ class TWSecurityManagerComponent extends React.Component {
         if (!parsed) {
             return false;
         }
-        if (isAlwaysTrustedForFetching(parsed)) {
+        if (allowAllPermissions || isAlwaysTrustedForFetching(parsed)) {
             // For untrusted paths, don't even show a dialog, just auto-reject because users won't understand
             // what the dialog actually does.
             return !isUntrustedPath(parsed);
@@ -363,6 +409,7 @@ class TWSecurityManagerComponent extends React.Component {
         if (!parsed) {
             return false;
         }
+        if (allowAllPermissions) return true;
         const {showModal} = await this.acquireModalLock();
         return showModal(SecurityModals.OpenWindow, {
             url
@@ -378,6 +425,7 @@ class TWSecurityManagerComponent extends React.Component {
         if (!parsed) {
             return false;
         }
+        if (allowAllPermissions) return true;
         const {showModal} = await this.acquireModalLock();
         return showModal(SecurityModals.Redirect, {
             url
@@ -388,6 +436,7 @@ class TWSecurityManagerComponent extends React.Component {
      * @returns {Promise<boolean>} True if audio can be recorded
      */
     async canRecordAudio () {
+        if (allowAllPermissions) return true;
         if (!allowedAudio) {
             const {showModal} = await this.acquireModalLock();
             allowedAudio = await showModal(SecurityModals.RecordAudio);
@@ -399,6 +448,7 @@ class TWSecurityManagerComponent extends React.Component {
      * @returns {Promise<boolean>} True if video can be recorded
      */
     async canRecordVideo () {
+        if (allowAllPermissions) return true;
         if (!allowedVideo) {
             const {showModal} = await this.acquireModalLock();
             allowedVideo = await showModal(SecurityModals.RecordVideo);
@@ -410,6 +460,7 @@ class TWSecurityManagerComponent extends React.Component {
      * @returns {Promise<boolean>} True if the clipboard can be read
      */
     async canReadClipboard () {
+        if (allowAllPermissions) return true;
         if (!allowedReadClipboard) {
             const {showModal} = await this.acquireModalLock();
             allowedReadClipboard = await showModal(SecurityModals.ReadClipboard);
@@ -421,6 +472,7 @@ class TWSecurityManagerComponent extends React.Component {
      * @returns {Promise<boolean>} True if the notifications are allowed
      */
     async canNotify () {
+        if (allowAllPermissions) return true;
         if (!allowedNotify) {
             const {showModal} = await this.acquireModalLock();
             allowedNotify = await showModal(SecurityModals.Notify);
@@ -432,6 +484,7 @@ class TWSecurityManagerComponent extends React.Component {
      * @returns {Promise<boolean>} True if geolocation is allowed.
      */
     async canGeolocate () {
+        if (allowAllPermissions) return true;
         if (!allowedGeolocation) {
             const {showModal} = await this.acquireModalLock();
             allowedGeolocation = await showModal(SecurityModals.Geolocate);
@@ -449,6 +502,7 @@ class TWSecurityManagerComponent extends React.Component {
             return false;
         }
         const host = (parsed.protocol === 'http:' || parsed.protocol === 'https:') ? parsed.host : null;
+        if (allowAllPermissions) return true;
         const {showModal, releaseLock} = await this.acquireModalLock();
         if (host && embedHostsTrustedByUser.has(host)) {
             releaseLock();
@@ -471,6 +525,7 @@ class TWSecurityManagerComponent extends React.Component {
         if (!parsed) {
             return false;
         }
+        if (allowAllPermissions) return true;
         const {showModal} = await this.acquireModalLock();
         return showModal(SecurityModals.Download, {
             url,
@@ -486,6 +541,7 @@ class TWSecurityManagerComponent extends React.Component {
                     data={this.state.data}
                     onAllowed={this.handleAllowed}
                     onDenied={this.handleDenied}
+                    onAllowAll={this.handleAllowAll}
                     key={this.state.modalCount}
                 />
             );

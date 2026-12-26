@@ -1,3 +1,17 @@
+@import "./colors.css";
+
+html,
+body,
+#app {
+    /* ASTO: 锁死视口高度，整页永不滚动；工程等面板内部由各自滚动框处理溢出。
+       同时与编辑器容器同色铺满画布，避免弹窗圆角裁切处露出浏览器默认白色。 */
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+    background-color: $page-background;
+}
+
 body {
     /* ASTO: 界面正文默认无衬线，作为字体层次的基础 */
     font-family: "Helvetica Neue", Helvetica, "Microsoft YaHei", Arial, sans-serif;

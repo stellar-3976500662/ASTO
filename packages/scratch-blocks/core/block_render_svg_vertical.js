@@ -608,7 +608,19 @@ Blockly.BlockSvg.prototype.highlightShapeForInput = function(conn, add) {
  * and any blocks stacked below it.
  * @return {!{height: number, width: number}} Object with height and width properties.
  */
+// ASTO: geometry revision bumps on any block render or connection change,
+// invalidating cached stack dimensions in O(1) without stale geometry.
+Blockly.BlockSvg._astoGeomRev = 0;
+Blockly.BlockSvg.invalidateGeomCache = function() {
+  Blockly.BlockSvg._astoGeomRev++;
+};
+
 Blockly.BlockSvg.prototype.getHeightWidth = function() {
+  var rev = Blockly.BlockSvg._astoGeomRev;
+  var cache = this._astoHWCache;
+  if (cache && cache.rev === rev) {
+    return cache.value;
+  }
   var height = this.height;
   var width = this.width;
   // Recursively add size of subsequent blocks.
@@ -619,7 +631,9 @@ Blockly.BlockSvg.prototype.getHeightWidth = function() {
     height -= Blockly.BlockSvg.NOTCH_HEIGHT; // Exclude height of connected notch.
     width = Math.max(width, nextHeightWidth.width);
   }
-  return {height: height, width: width};
+  var value = {height: height, width: width};
+  this._astoHWCache = {rev: rev, value: value};
+  return value;
 };
 
 /**
@@ -630,6 +644,7 @@ Blockly.BlockSvg.prototype.getHeightWidth = function() {
  */
 Blockly.BlockSvg.prototype.render = function(opt_bubble) {
   Blockly.Field.startCache();
+  Blockly.BlockSvg._astoGeomRev++;
   this.rendered = true;
 
   var cursorX = Blockly.BlockSvg.SEP_SPACE_X;

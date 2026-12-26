@@ -1,0 +1,551 @@
+/* ASTO: 全域非线性动效层。
+ * 设计原则：
+ *  1. 高阻尼缓动（cubic-bezier(0.16, 1, 0.3, 1) / (0.22, 1, 0.36, 1)），拒绝机械匀速；
+ *  2. 覆盖菜单、弹窗、下拉、工具条、面板、卡片、提示、DOCK、标签页等全部交互层；
+ *  3. 只动 transform / opacity / 小范围 blur，不触碰 AstoWindow 外壳几何，
+ *     不阻塞积木区/舞台/克隆体的主线程性能；
+ *  4. 全部尊重 prefers-reduced-motion。
+ */
+
+/* ASTO: 视口高度链锁死。工程等面板的 .page-wrapper / .tab-panel / .root 均依赖
+   height: 100%，若 html/body/#app 高度未定，百分比会退化为 auto，导致内容
+   撑开整个文档出现整页滚动条。此处锁死后，文件列表与代码框各自独立滚动。 */
+html,
+body,
+#app {
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+    background-color: var(--page-background, #111111);
+}
+
+:root {
+    --asto-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --asto-ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+    --asto-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    --asto-motion-fast: 180ms;
+    --asto-motion-mid: 320ms;
+    --asto-motion-slow: 560ms;
+}
+
+/* ---------- 关键帧：模糊飞入 / 弹性 / 滑入 / 淡入 ---------- */
+
+@keyframes asto-blur-in-up {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 26px, 0) scale(0.96);
+        filter: blur(12px);
+    }
+    60% {
+        opacity: 1;
+        filter: blur(2px);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
+    }
+}
+
+@keyframes asto-blur-in-left {
+    0% {
+        opacity: 0;
+        transform: translate3d(-42px, 6px, 0) scale(0.97);
+        filter: blur(14px);
+    }
+    65% {
+        opacity: 1;
+        filter: blur(2px);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
+    }
+}
+
+@keyframes asto-blur-in-right {
+    0% {
+        opacity: 0;
+        transform: translate3d(42px, -6px, 0) scale(0.97);
+        filter: blur(14px);
+    }
+    65% {
+        opacity: 1;
+        filter: blur(2px);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
+    }
+}
+
+@keyframes asto-blur-in-down {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, -22px, 0) scale(0.97);
+        filter: blur(10px);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
+    }
+}
+
+/* 无过冲的平滑弹出：只从略小收敛到 1，不做回弹 */
+@keyframes asto-spring-pop {
+    0% {
+        opacity: 0;
+        transform: scale(0.94);
+        filter: blur(6px);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+        filter: blur(0);
+    }
+}
+
+@keyframes asto-fade-in {
+    0% {
+        opacity: 0;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+@keyframes asto-sheet-in {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 18px, 0) scale(0.985);
+        filter: blur(6px);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
+    }
+}
+
+@keyframes asto-drawer-left {
+    0% {
+        opacity: 0;
+        transform: translate3d(-24px, 0, 0);
+        filter: blur(6px);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+        filter: blur(0);
+    }
+}
+
+@keyframes asto-drawer-right {
+    0% {
+        opacity: 0;
+        transform: translate3d(24px, 0, 0);
+        filter: blur(6px);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+        filter: blur(0);
+    }
+}
+
+@keyframes asto-dock-rise {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 28px, 0) scale(0.92);
+        filter: blur(10px);
+    }
+    68% {
+        opacity: 1;
+        filter: blur(1px);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
+    }
+}
+
+/* ---------- 通用工具类（供组件 CSS / JSX 直接引用） ---------- */
+
+.asto-motion-up {
+    animation: asto-blur-in-up 620ms var(--asto-ease-out) both;
+}
+
+.asto-motion-left {
+    animation: asto-blur-in-left 680ms var(--asto-ease-out) both;
+}
+
+.asto-motion-right {
+    animation: asto-blur-in-right 680ms var(--asto-ease-out) both;
+}
+
+.asto-motion-down {
+    animation: asto-blur-in-down 560ms var(--asto-ease-out) both;
+}
+
+.asto-motion-pop {
+    animation: asto-spring-pop 320ms var(--asto-ease-out) both;
+}
+
+.asto-motion-sheet {
+    animation: asto-sheet-in 460ms var(--asto-ease-out) both;
+}
+
+.asto-motion-fade {
+    animation: asto-fade-in 260ms var(--asto-ease-out) both;
+}
+
+/* ---------- 交互控件：按压、悬停、聚焦的非线性反馈 ---------- */
+
+[class^="button_"],
+[class^="icon-button_"],
+[class^="tag-button_"],
+[class^="toggle-buttons_button_"],
+[class^="menu-bar-button_"],
+[class^="action-menu_button_"],
+[class^="stage-header_stage-button_"],
+[class^="green-flag_green-flag_"],
+[class^="stop-all_stop-all_"],
+[class^="play-button_play-button_"] {
+    transition:
+        transform 180ms var(--asto-ease-out),
+        opacity var(--asto-motion-fast) var(--asto-ease-out),
+        background-color var(--asto-motion-fast) var(--asto-ease-out),
+        box-shadow 240ms var(--asto-ease-out),
+        color var(--asto-motion-fast) var(--asto-ease-out);
+}
+
+[class^="button_"]:hover,
+[class^="icon-button_"]:hover,
+[class^="toggle-buttons_button_"]:hover,
+[class^="stage-header_stage-button_"]:hover {
+    transform: translate3d(0, -1px, 0);
+}
+
+/* 点击反馈只走颜色/阴影，不做按压缩放与松手回弹 */
+
+[class^="close-button_close-button_"] {
+    transition:
+        transform 240ms var(--asto-ease-spring),
+        box-shadow 240ms var(--asto-ease-out),
+        background-color var(--asto-motion-fast) var(--asto-ease-out);
+}
+
+[class^="close-button_close-button_"]:hover {
+    transform: scale(1.08);
+}
+
+[class^="input_input-"] ,
+[class^="filter_filter-input_"],
+[class^="sprite-info_"] input {
+    transition:
+        border-color var(--asto-motion-fast) var(--asto-ease-out),
+        box-shadow 220ms var(--asto-ease-out),
+        background-color var(--asto-motion-fast) var(--asto-ease-out);
+}
+
+[class^="input_input-"]:focus,
+[class^="filter_filter-input_"]:focus {
+    box-shadow: 0 0 0 2px rgba(41, 182, 246, 0.24);
+}
+
+[class^="menu-bar_menu-bar-item_"] {
+    transition:
+        background-color var(--asto-motion-fast) var(--asto-ease-out),
+        color var(--asto-motion-fast) var(--asto-ease-out);
+}
+
+[class^="menu-bar_asto-logo_"] {
+    transition: transform 320ms var(--asto-ease-spring), opacity 220ms var(--asto-ease-out);
+}
+
+[class^="menu-bar_asto-logo_"]:hover {
+    transform: scale(1.06);
+}
+
+[class^="settings-menu_swatch_"],
+[class^="menu_accent-icon-outer_"] {
+    transition: transform 220ms var(--asto-ease-spring), box-shadow 220ms var(--asto-ease-out);
+}
+
+[class^="settings-menu_swatch_"]:hover {
+    transform: scale(1.1);
+}
+
+/* ---------- 菜单 / 下拉 / 工具提示：模糊飞入 ---------- */
+
+/* ASTO: 下拉动画只加在真正的面板 .menu 上。
+   包裹层 .menu-bar-menu 一旦带 transform 就会成为 containing block，
+   使 .menu 的 left:0 从按钮右边缘算起，整块下拉向右偏移一个菜单宽度。 */
+[class^="menu-bar_account-nav-menu_"],
+[class^="menu-bar_login-dropdown_"],
+[class^="menu-bar_tw-news_"],
+[class^="menu_"],
+[class^="context-menu_context-menu_"] {
+    animation: asto-blur-in-down 340ms var(--asto-ease-out) both;
+}
+
+[class^="action-menu_coming-soon-tooltip_"],
+[class^="input_tooltip_"],
+[class^="menu-bar_coming-soon-tooltip_"],
+[class^="button_tooltip_"] {
+    animation: asto-spring-pop 200ms var(--asto-ease-out) both;
+}
+
+[class^="menu_menu-item_"],
+[class^="settings-menu_option_"],
+[class^="context-menu_menu-item_"] {
+    transition:
+        background-color var(--asto-motion-fast) var(--asto-ease-out),
+        padding-left 200ms var(--asto-ease-out),
+        color var(--asto-motion-fast) var(--asto-ease-out);
+}
+
+/* ---------- 弹窗 / 对话框 / 遮罩：spring + 模糊 ---------- */
+
+[class^="modal_modal-overlay_"],
+[class^="browser-modal_modal-overlay_"],
+[class^="telemetry-modal_modal-overlay_"] {
+    animation: asto-fade-in 220ms var(--asto-ease-out) both;
+}
+
+[class^="modal_modal-content_"],
+[class^="prompt_modal-content_"],
+[class^="browser-modal_modal-content_"],
+[class^="record-modal_modal-content_"],
+[class^="custom-procedures_modal-content_"],
+[class^="slider-prompt_modal-content_"],
+[class^="telemetry-modal_modal-content_"] {
+    animation: asto-spring-pop 300ms var(--asto-ease-out) both;
+}
+
+/* ---------- 面板 / 标签页 / 侧栏 ---------- */
+
+[class^="gui_tab-panel_"],
+[class^="react-tabs_react-tabs__tab-panel_"] {
+    animation: asto-sheet-in 300ms var(--asto-ease-out) both;
+}
+
+[class^="asset-panel_detail-area_"],
+[class^="target-pane_target-pane_"],
+[class^="backpack_backpack-container_"] {
+    animation: asto-drawer-right 360ms var(--asto-ease-out) both;
+}
+
+[class^="library_libraryMain_"],
+[class^="library_libraryContent_"] {
+    animation: asto-sheet-in 380ms var(--asto-ease-out) both;
+}
+
+[class^="library-item_library-item_"],
+[class^="card_card-container_"],
+[class^="custom-procedures_optionCard_"] {
+    transition:
+        transform 240ms var(--asto-ease-spring),
+        box-shadow 240ms var(--asto-ease-out),
+        border-color 200ms var(--asto-ease-out),
+        background-color 200ms var(--asto-ease-out);
+}
+
+[class^="library-item_library-item_"]:hover,
+[class^="card_card-container_"]:hover,
+[class^="custom-procedures_optionCard_"]:hover {
+    transform: translate3d(0, -2px, 0);
+}
+
+[class^="selector_add-button_"],
+[class^="sprite-selector_add-button_"],
+[class^="backpack_backpack-item_"],
+[class^="sprite-selector-item_sprite-selector-item_"] {
+    transition:
+        transform 220ms var(--asto-ease-spring),
+        background-color 180ms var(--asto-ease-out),
+        box-shadow 220ms var(--asto-ease-out);
+}
+
+[class^="selector_add-button_"]:hover,
+[class^="sprite-selector_add-button_"]:hover {
+    transform: scale(1.05);
+}
+
+[class^="sprite-selector-item_sprite-selector-item_"]:hover {
+    transform: translate3d(2px, 0, 0);
+}
+
+[class^="selector_is-selected_"],
+[class^="sprite-selector-item_is-selected_"],
+[class^="library-item_active_"],
+[class^="tag-button_active_"],
+[class^="button_active_"] {
+    transition:
+        background-color 220ms var(--asto-ease-out),
+        box-shadow 240ms var(--asto-ease-out),
+        transform 220ms var(--asto-ease-spring);
+}
+
+[class^="stage-header_stage-menu-wrapper_"],
+[class^="stage-header_stage-header-wrapper-overlay_"],
+[class^="action-menu_menu-container_"] {
+    animation: asto-blur-in-down 300ms var(--asto-ease-out) both;
+}
+
+/* ---------- 通知 / 卡片 / 监视器 / 进度 ---------- */
+
+[class^="alert_alert_"],
+[class^="alerts_alerts-inner-container_"],
+[class^="inline-message_inline-message_"] {
+    animation: asto-blur-in-right 380ms var(--asto-ease-out) both;
+}
+
+[class^="monitor_monitor_"],
+[class^="monitor-list_monitor-list_"] {
+    animation: asto-sheet-in 320ms var(--asto-ease-out) both;
+}
+
+[class^="card_card_"] {
+    animation: asto-sheet-in 420ms var(--asto-ease-out) both;
+}
+
+[class^="progress-ring_progress-ring_"],
+[class^="meter_mask-container_"] {
+    transition: transform 280ms var(--asto-ease-out);
+}
+
+/* ---------- ASTO 自研界面：内容层过渡（绝不动弹窗外壳几何） ---------- */
+
+[class^="asto-window_content_"] {
+    animation: asto-fade-in 240ms var(--asto-ease-out) both;
+}
+
+[class^="asto-window_titleButton_"],
+[class^="asto-window_closeBtn_"] {
+    transition:
+        transform 180ms var(--asto-ease-out),
+        background-color 180ms var(--asto-ease-out),
+        opacity 180ms var(--asto-ease-out);
+}
+
+[class^="asto-window_titleButton_"]:hover,
+[class^="asto-window_closeBtn_"]:hover {
+    transform: scale(1.08);
+}
+
+/* DOCK 图标的 transform 由 rAF 阻尼联动逐帧驱动，禁止 CSS transform 过渡叠加造成滞后回弹 */
+[class^="asto-dock_dockItem_"] {
+    transition:
+        background-color 180ms var(--asto-ease-out),
+        border-color 180ms var(--asto-ease-out),
+        opacity 180ms var(--asto-ease-out);
+}
+
+[class^="asto-dock_dock_"] {
+    animation: asto-dock-rise 420ms var(--asto-ease-out) both;
+}
+
+[class^="asto-terminal_terminalHost_"],
+[class^="asto-music-box_embed_"],
+[class^="collaboration-modal_modal-content_"] {
+    animation: asto-sheet-in 420ms var(--asto-ease-out) both;
+}
+
+[class^="loader_background_"],
+[class^="crash-message_crash-wrapper_"] {
+    animation: asto-blur-in-up 620ms var(--asto-ease-out) both;
+}
+
+/* ---------- 主题切换：主要表面颜色平滑过渡（不触碰弹窗几何） ---------- */
+
+body,
+[class^="menu-bar_menu-bar_"],
+[class^="gui_body-wrapper_"],
+[class^="target-pane_target-pane_"],
+[class^="asset-panel_detail-area_"],
+[class^="stage-header_stage-header-wrapper_"],
+[class^="asto-window_titleBar_"],
+[class^="asto-dock_dock_"] {
+    transition:
+        background-color 280ms var(--asto-ease-out),
+        color 280ms var(--asto-ease-out),
+        border-color 280ms var(--asto-ease-out);
+}
+
+/* ---------- 无障碍：降低动态效果 ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+    .asto-motion-up,
+    .asto-motion-left,
+    .asto-motion-right,
+    .asto-motion-down,
+    .asto-motion-pop,
+    .asto-motion-sheet,
+    .asto-motion-fade {
+        animation: none;
+    }
+
+    [class^="menu-bar_menu-bar-menu_"],
+    [class^="menu-bar_account-nav-menu_"],
+    [class^="menu-bar_login-dropdown_"],
+    [class^="menu_"],
+    [class^="context-menu_context-menu_"],
+    [class^="modal_modal-content_"],
+    [class^="modal_modal-overlay_"],
+    [class^="prompt_modal-content_"],
+    [class^="browser-modal_modal-content_"],
+    [class^="browser-modal_modal-overlay_"],
+    [class^="record-modal_modal-content_"],
+    [class^="custom-procedures_modal-content_"],
+    [class^="slider-prompt_modal-content_"],
+    [class^="telemetry-modal_modal-content_"],
+    [class^="gui_tab-panel_"],
+    [class^="asset-panel_detail-area_"],
+    [class^="target-pane_target-pane_"],
+    [class^="backpack_backpack-container_"],
+    [class^="library_libraryMain_"],
+    [class^="library_libraryContent_"],
+    [class^="stage-header_stage-menu-wrapper_"],
+    [class^="alert_alert_"],
+    [class^="alerts_alerts-inner-container_"],
+    [class^="inline-message_inline-message_"],
+    [class^="monitor_monitor_"],
+    [class^="monitor-list_monitor-list_"],
+    [class^="card_card_"],
+    [class^="asto-window_content_"],
+    [class^="asto-dock_dock_"],
+    [class^="asto-terminal_terminalHost_"],
+    [class^="asto-music-box_embed_"],
+    [class^="collaboration-modal_modal-content_"],
+    [class^="loader_background_"],
+    [class^="crash-message_crash-wrapper_"] {
+        animation: none;
+    }
+
+    [class^="button_"],
+    [class^="icon-button_"],
+    [class^="tag-button_"],
+    [class^="toggle-buttons_button_"],
+    [class^="library-item_library-item_"],
+    [class^="card_card-container_"],
+    [class^="sprite-selector-item_sprite-selector-item_"],
+    [class^="asto-window_titleButton_"],
+    [class^="asto-window_closeBtn_"],
+    [class^="asto-dock_dockItem_"],
+    body,
+    [class^="menu-bar_menu-bar_"],
+    [class^="gui_body-wrapper_"],
+    [class^="target-pane_target-pane_"],
+    [class^="asset-panel_detail-area_"],
+    [class^="stage-header_stage-header-wrapper_"],
+    [class^="asto-window_titleBar_"],
+    [class^="asto-dock_dock_"] {
+        transition: none;
+    }
+}

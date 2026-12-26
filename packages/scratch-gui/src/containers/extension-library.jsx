@@ -2,462 +2,348 @@ import bindAll from 'lodash.bindall';
 import PropTypes from 'prop-types';
 import React from 'react';
 import VM from 'scratch-vm';
-import {defineMessages, injectIntl, intlShape} from 'react-intl';
+import {injectIntl, intlShape} from 'react-intl';
 import log from '../lib/log';
 
-import extensionLibraryContent, {
-    galleryError,
-    galleryLoading,
-    galleryMore
-} from '../lib/libraries/extensions/index.jsx';
-import astoExtensions from '../lib/libraries/extensions/asto.js';
-import extensionTags from '../lib/libraries/tw-extension-tags';
+import extensionLibraryContent from '../lib/libraries/extensions/index.jsx';
+import Modal from './modal.jsx';
+import AstoExtensionHub from '../components/asto-extension-hub/asto-extension-hub.jsx';
 
-import LibraryComponent from '../components/library/library.jsx';
-import extensionIcon from '../components/action-menu/icon--sprite.svg';
+const MY_EXTENSIONS_KEY = 'asto:my-extensions';
+const FAVORITES_KEY = 'asto:extension-favorites';
 
-const messages = defineMessages({
-    extensionTitle: {
-        defaultMessage: 'Choose an Extension',
-        description: 'Heading for the extension library',
-        id: 'gui.extensionLibrary.chooseAnExtension'
+const readList = key => {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+        return [];
     }
-});
-
-// ASTO: 个人拓展库上传卡片。点击后触发文件选择，加载用户自己的拓展脚本。
-const PERSONAL_UPLOAD_ID = 'personal_upload';
-const PERSONAL_STORAGE_KEY = 'asto:personal-extensions';
-// ASTO 内置拓展的真实注册 id。个人拓展一旦用了同名 id，VM 会按 id 判重，
-// 把内置拓展误判成「已加载」，分类就会串到个人拓展那边。这里做硬隔离。
-const ASTO_BUILTIN_IDS = new Set(astoExtensions.map(e => e.realExtensionId).filter(Boolean));
-// 只比 id 不够：老数据里的 realId 可能是内部 id、或者根本没存 realId，
-// 还会按名字漏网。名字 + 代码里的 id 字面量一起查，才算真正拦住。
-const ASTO_BUILTIN_NAMES = new Set(astoExtensions.map(e => String(e.name || '').trim()).filter(Boolean));
-const BUILTIN_ID_LIST = Array.from(ASTO_BUILTIN_IDS);
-
-const isBuiltinPersonalEntry = (entry, realId) => {
-    if (!entry) return false;
-    if (realId && ASTO_BUILTIN_IDS.has(realId)) return true;
-    const name = String(entry.name || '').trim();
-    if (name && ASTO_BUILTIN_NAMES.has(name)) return true;
-    const code = String(entry.code || '');
-    if (!code) return false;
-    return BUILTIN_ID_LIST.some(id =>
-        code.indexOf("'" + id + "'") >= 0 || code.indexOf('"' + id + '"') >= 0
-    );
-};
-const personalUploadCard = {
-    name: '上传拓展',
-    extensionId: PERSONAL_UPLOAD_ID,
-    iconURL: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTkgMTZoNnYtMmgtNnYybTAtOGgydjRoLTJ2LThtLTcgMTJoMTRjMS4xIDAgMi0uOSAyLTJWNmMyLTEuMS0uOS0yLTItMkgxMmw0IDRoNnYySDh2LTJtMCA4aDh2LTJIOHYyWiIvPjwvc3ZnPg==',
-    description: '选择本地 .js 拓展文件（可同时选择一张图片作为封面），加载到你自己的拓展库（保存在本机）',
-    tags: ['personal'],
-    featured: true
 };
 
-// ASTO: 从拓展脚本元信息中提取真实 id / 名称 / 描述 / 封面，供个人拓展库使用。
-// 关键：VM 按 getInfo().id 注册扩展并决定分类，上传后必须选中这个真实 id，
-// 否则积木区不会显示该拓展（之前用假的 personal-xxx id，导致"上传后不显示"）。
-const extractExtensionMeta = (code, fileName) => {
-    let name = fileName.replace(/\.js$/i, '');
-    let realId = null;
-    let iconURL = null;
-    let color = '#FF9800';
-    let description = null;
-    const nm = code.match(/\/\/\s*@?name:\s*(.+)/i);
-    if (nm) name = nm[1].trim();
-    const dm = code.match(/\/\/\s*@?description:\s*(.+)/i);
-    if (dm) description = dm[1].trim();
-    const im = code.match(/\/\/\s*@?iconURL:\s*(.+)/i);
-    if (im) iconURL = im[1].trim();
-    let m = code.match(/id\s*:\s*['"]([A-Za-z0-9_]+)['"]/);
-    if (!m) m = code.match(/(?:const|let|var)\s+EXT_ID\s*=\s*['"]([A-Za-z0-9_]+)['"]/);
-    if (m) realId = m[1];
-    if (!realId) realId = 'personal_' + name.replace(/[^\w]/g, '_');
-    return {name, realId, iconURL, color, description};
+const writeList = (key, list) => {
+    try {
+        localStorage.setItem(key, JSON.stringify(list));
+    } catch (e) { /* 隐私模式忽略 */ }
 };
 
-// ASTO: 个人拓展默认矢量封面（用户未提供封面图时使用）
-const makeCoverDataURL = (name, color) => {
-    const ch = (name || '拓').trim().charAt(0) || '拓';
-    const safe = str => String(str).replace(/[<>&"']/g, c => ({
-        '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;'
-    })[c]);
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180" viewBox="0 0 240 180">' +
-        '<rect width="240" height="180" rx="18" fill="' + (color || '#FF9800') + '"/>' +
-        '<text x="120" y="112" font-size="78" font-family="sans-serif" font-weight="700" fill="#fff" text-anchor="middle">' + safe(ch) + '</text>' +
-        '<text x="120" y="150" font-size="16" font-family="sans-serif" fill="#fff" opacity="0.85" text-anchor="middle">' + safe(String(name).slice(0, 12)) + '</text></svg>';
-    return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
-};
-
-// ASTO: 封面图压缩到 240x180 JPEG，避免 localStorage 超限
-const resizeCover = dataURL => new Promise(resolve => {
-    const img = new Image();
-    img.onload = () => {
+const textOf = (node, intl) => {
+    if (typeof node === 'string') return node;
+    if (node && node.props) {
+        const {id, defaultMessage, values} = node.props;
         try {
-            const canvas = document.createElement('canvas');
-            canvas.width = 240;
-            canvas.height = 180;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, 240, 180);
-            resolve(canvas.toDataURL('image/jpeg', 0.82));
+            return intl.formatMessage({id, defaultMessage}, values);
         } catch (e) {
-            resolve(dataURL);
+            return defaultMessage || '';
         }
-    };
-    img.onerror = () => resolve(dataURL);
-    img.src = dataURL;
-});
-
-const readFileAsText = file => new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsText(file, 'utf-8');
-});
-
-const readFileAsDataURL = file => new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-});
-
-const toLibraryItem = extension => {
-    if (typeof extension === 'object') {
-        return ({
-            rawURL: extension.iconURL || extensionIcon,
-            ...extension
-        });
     }
-    return extension;
+    return '';
 };
 
-const translateGalleryItem = (extension, locale) => ({
-    ...extension,
-    name: extension.nameTranslations[locale] || extension.name,
-    description: extension.descriptionTranslations[locale] || extension.description
-});
+/* ASTO: 接入多个 Scratch 系编辑器的公开扩展库，每个编辑器独立分区 */
+const SOURCES = {
+    tw: {source: 'TurboWarp', color: '#FF8C1A', group: 'turboWarp'},
+    lab: {source: 'Scratch Lab', color: '#4C97FF', group: 'scratch'},
+    engine02: {source: '02Engine', color: '#00B8D9', group: 'engine02'},
+    penguin: {source: 'PenguinMod', color: '#51D3F4', group: 'penguin'},
+    astra: {source: 'Astra', color: '#9B6BFF', group: 'astra'},
+    mist: {source: 'Mist', color: '#F06595', group: 'mist'},
+    shark: {source: 'SharkPool', color: '#37B24D', group: 'shark'}
+};
+
+const GALLERY_URLS = {
+    tw: 'https://extensions.turbowarp.org/generated-metadata/extensions-v0.json',
+    engine02: 'https://extensions.02engine.02studio.xyz/extensions.json',
+    astra: 'https://editors.astras.top/extensions/generated-metadata/extensions-v0.json',
+    mist: 'https://mistiumextensions.02studio.xyz/generated-metadata/extensions-v0.json',
+    shark: 'https://sharkpoolextensions.02studio.xyz/Gallery%20Files/Extension-Keys.json',
+    penguin: 'https://fastly.jsdelivr.net/gh/PuzzlingGGG/pm-exts@main/src/lib/extensions.js'
+};
+
+const translateFields = (extension, locale) => {
+    const lang = String(locale || '').toLowerCase();
+    const short = lang.split('-')[0];
+    const pick = (translations, fallback) =>
+        (translations && (translations[lang] || translations[short])) || fallback;
+    return {
+        name: pick(extension.nameTranslations, extension.name),
+        description: pick(extension.descriptionTranslations, extension.description)
+    };
+};
+
+const safeFetch = async (url, parser, fallback) => {
+    try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP status ${res.status}`);
+        return parser(await res.text());
+    } catch (error) {
+        log.error(`Failed to load extension gallery ${url}:`, error);
+        return fallback;
+    }
+};
+
+/** PenguinMod 清单是 ES module 形式的 JS 对象字面量，容错清洗后按 JSON 解析 */
+const parsePenguinModModule = text => {
+    const cleaned = String(text || '')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/^\s*\/\/.*$/gm, '')
+        .replace(/^\s*export\s+default\s*/m, '')
+        .replace(/([{,]\s*)([A-Za-z_$][\w$]*)\s*:/g, '$1"$2":')
+        .replace(/,\s*([}\]])/g, '$1')
+        .replace(/;\s*$/, '');
+    const arr = JSON.parse(cleaned);
+    return Array.isArray(arr) ? arr : [];
+};
+
+const normalize = (list, meta, mapper) => (Array.isArray(list) ? list : [])
+    .map(item => {
+        const mapped = mapper(item);
+        if (!mapped || !mapped.extensionId || !mapped.extensionURL) return null;
+        return {
+            ...mapped,
+            id: mapped.extensionId,
+            source: mapped.source || meta.source,
+            sourceColor: mapped.sourceColor || meta.color,
+            group: mapped.group || meta.group
+        };
+    })
+    .filter(Boolean);
 
 let cachedGallery = null;
 
-const fetchLibrary = async () => {
-    const res = await fetch('https://extensions.turbowarp.org/generated-metadata/extensions-v0.json');
-    if (!res.ok) {
-        throw new Error(`HTTP status ${res.status}`);
-    }
-    const data = await res.json();
-    return data.extensions.map(extension => ({
-        name: extension.name,
-        nameTranslations: extension.nameTranslations || {},
-        description: extension.description,
-        descriptionTranslations: extension.descriptionTranslations || {},
-        extensionId: extension.id,
-        extensionURL: `https://extensions.turbowarp.org/${extension.slug}.js`,
-        iconURL: `https://extensions.turbowarp.org/${extension.image || 'images/unknown.svg'}`,
-        tags: ['tw'],
-        credits: [
-            ...(extension.original || []),
-            ...(extension.by || [])
-        ].map(credit => {
-            if (credit.link) {
-                return (
-                    <a
-                        href={credit.link}
-                        target="_blank"
-                        rel="noreferrer"
-                        key={credit.name}
-                    >
-                        {credit.name}
-                    </a>
-                );
-            }
-            return credit.name;
-        }),
-        docsURI: extension.docs ? `https://extensions.turbowarp.org/${extension.slug}` : null,
-        samples: extension.samples ? extension.samples.map(sample => ({
-            href: `${process.env.ROOT}editor?project_url=https://extensions.turbowarp.org/samples/${encodeURIComponent(sample)}.sb3`,
-            text: sample
-        })) : null,
-        incompatibleWithScratch: !extension.scratchCompatible,
-        featured: true
+const fetchLibrary = async locale => {
+    const [tw, engine02, penguin, astra, mist, shark] = await Promise.all([
+        safeFetch(GALLERY_URLS.tw, text => JSON.parse(text).extensions || [], []),
+        safeFetch(GALLERY_URLS.engine02, text => JSON.parse(text).extensions || [], []),
+        safeFetch(GALLERY_URLS.penguin, parsePenguinModModule, []),
+        safeFetch(GALLERY_URLS.astra, text => JSON.parse(text).extensions || [], []),
+        safeFetch(GALLERY_URLS.mist, text => JSON.parse(text).extensions || [], []),
+        safeFetch(GALLERY_URLS.shark, text => JSON.parse(text).extensions || {}, {})
+    ]);
+
+    const twItems = normalize(tw, SOURCES.tw, raw => {
+        const info = translateFields(raw, locale);
+        // Scratch Lab 官方实验扩展归到 Scratch 分类
+        const isLab = String(raw.slug || '').indexOf('lab/') === 0;
+        const meta = isLab ? SOURCES.lab : SOURCES.tw;
+        return {
+            ...info,
+            extensionId: raw.id,
+            extensionURL: `https://extensions.turbowarp.org/${raw.slug}.js`,
+            iconURL: `https://extensions.turbowarp.org/${raw.image || 'images/unknown.svg'}`,
+            source: meta.source,
+            sourceColor: meta.color,
+            group: meta.group
+        };
+    });
+
+    const engineItems = normalize(engine02, SOURCES.engine02, raw => {
+        const info = translateFields(raw, locale);
+        return {
+            ...info,
+            extensionId: raw.id,
+            extensionURL: `https://extensions.02engine.02studio.xyz/extension/${raw.slug}.js`,
+            iconURL: `https://extensions.02engine.02studio.xyz/image/${raw.image || 'images/unknown.svg'}`
+        };
+    });
+
+    const penguinItems = normalize(penguin, SOURCES.penguin, raw => ({
+        name: raw.name,
+        description: raw.description,
+        extensionId: raw.name,
+        extensionURL: `https://extensions.penguinmod.com/extensions/${raw.code}`,
+        iconURL: `https://extensions.penguinmod.com/images/${raw.banner || 'images/unknown.svg'}`
     }));
+
+    const astraItems = normalize(astra, SOURCES.astra, raw => {
+        const info = translateFields(raw, locale);
+        return {
+            ...info,
+            extensionId: raw.id,
+            extensionURL: `https://editors.astras.top/extensions/${raw.slug}.js`,
+            iconURL: raw.image ?
+                `https://editors.astras.top/extensions/${raw.image}` :
+                'https://extensions.turbowarp.org/images/unknown.svg'
+        };
+    });
+
+    const mistItems = normalize(mist, SOURCES.mist, raw => {
+        const info = translateFields(raw, locale);
+        return {
+            ...info,
+            extensionId: raw.id,
+            extensionURL: `https://mistiumextensions.02studio.xyz/featured/${encodeURIComponent(raw.filename || raw.name + '.js')}`,
+            iconURL: `https://mistiumextensions.02studio.xyz/${raw.image || 'images/unknown.svg'}`
+        };
+    });
+
+    const sharkItems = normalize(Object.entries(shark).map(([slug, raw]) => ({
+        ...raw,
+        slug,
+        name: slug,
+        id: slug
+    })), SOURCES.shark, raw => ({
+        name: raw.name,
+        description: raw.desc,
+        extensionId: raw.id,
+        extensionURL: `https://sharkpoolextensions.02studio.xyz/extension-code/${raw.url}`,
+        iconURL: `https://sharkpoolextensions.02studio.xyz/extension-thumbs/${raw.banner || 'images/unknown.svg'}`
+    }));
+
+    return [
+        ...twItems,
+        ...engineItems,
+        ...penguinItems,
+        ...astraItems,
+        ...mistItems,
+        ...sharkItems
+    ];
+};
+
+const SKIP_IDS = new Set([
+    'custom_extension', 'procedures_enable_return', 'galleryMore', 'galleryError', 'galleryLoading', 'tw', 'gallery'
+]);
+
+/** 把官方扩展与各在线库归一化成扩展库卡片数据 */
+const buildExtensions = (intl, gallery) => {
+    const result = [];
+    const seen = new Set();
+    const push = item => {
+        if (!item || !item.id || seen.has(item.id)) return;
+        seen.add(item.id);
+        result.push(item);
+    };
+    // 1. Scratch 官方内置扩展（首屏顺序与官方库一致）
+    extensionLibraryContent.forEach(ext => {
+        if (!ext || typeof ext !== 'object' || SKIP_IDS.has(ext.extensionId)) return;
+        push({
+            id: ext.extensionId,
+            extensionId: ext.extensionId,
+            name: textOf(ext.name, intl),
+            description: textOf(ext.description, intl),
+            iconURL: ext.iconURL || null,
+            extensionURL: ext.extensionURL || null,
+            color: '#4C97FF',
+            source: 'Scratch',
+            sourceColor: '#4C97FF',
+            group: 'scratch',
+            builtin: true
+        });
+    });
+    // 2. 各 Scratch 编辑器公开扩展库
+    (gallery || []).forEach(ext => push(ext));
+    return result;
 };
 
 class ExtensionLibrary extends React.PureComponent {
     constructor (props) {
         super(props);
         bindAll(this, [
-            'handleItemSelect',
-            'handlePersonalFile',
-            'loadPersonalExtensions'
+            'handleInstall',
+            'handleRemove',
+            'handleToggleFavorite',
+            'collectInstalled'
         ]);
         this.state = {
             gallery: cachedGallery,
-            galleryError: null,
-            galleryTimedOut: false,
-            personal: []
+            loading: !cachedGallery,
+            installedIds: [],
+            favorites: readList(FAVORITES_KEY)
         };
-        this.fileInputRef = React.createRef();
     }
-    componentDidMount () {
-        this.loadPersonalExtensions();
-        if (!this.state.gallery) {
-            const timeout = setTimeout(() => {
-                this.setState({
-                    galleryTimedOut: true
-                });
-            }, 750);
 
-            fetchLibrary()
+    componentDidMount () {
+        this.setState({installedIds: this.collectInstalled()});
+        if (!cachedGallery) {
+            fetchLibrary(this.props.intl.locale)
                 .then(gallery => {
                     cachedGallery = gallery;
-                    this.setState({
-                        gallery
-                    });
-                    clearTimeout(timeout);
+                    this.setState({gallery});
                 })
-                .catch(error => {
-                    log.error(error);
-                    this.setState({
-                        galleryError: error
-                    });
-                    clearTimeout(timeout);
-                });
+                .catch(error => log.error(error))
+                .then(() => this.setState({loading: false}));
         }
-    }
-    /** 从 localStorage 恢复个人拓展：把代码转成 blob URL 供 VM 加载 */
-    loadPersonalExtensions () {
-        let saved = [];
-        try {
-            saved = JSON.parse(localStorage.getItem(PERSONAL_STORAGE_KEY) || '[]');
-        } catch (e) {
-            saved = [];
-        }
-        const cleaned = saved.filter(entry => {
-            let realId = entry.realId;
-            if (!realId && entry.code) {
-                realId = extractExtensionMeta(entry.code, entry.name + '.js').realId;
-            }
-            // 历史脏数据：曾把 ASTO 内置拓展存进个人库，恢复时直接剔除，
-            // 避免它出现在「个人拓展库」标签下，也避免 id 冲突串门。
-            // id、名字、代码字面量三重比对，老数据没有 realId 也拦得住。
-            return !isBuiltinPersonalEntry(entry, realId);
-        });
-        // 把清理结果写回存储，脏数据只清一次，之后不再反复过滤。
-        if (cleaned.length !== saved.length) {
-            try {
-                localStorage.setItem(PERSONAL_STORAGE_KEY, JSON.stringify(cleaned));
-            } catch (e) {
-                // 存储不可用时忽略，本次会话内仍按清理后的列表展示
-            }
-        }
-        const personal = cleaned.map((entry, index) => {
-            const blob = new Blob([entry.code], {type: 'text/javascript'});
-            // 兼容旧格式：没有 realId 时从代码里解析真实 id
-            let realId = entry.realId;
-            if (!realId && entry.code) {
-                realId = extractExtensionMeta(entry.code, entry.name + '.js').realId;
-            }
-            return {
-                name: entry.name,
-                extensionId: entry.id,
-                realExtensionId: realId,
-                extensionURL: URL.createObjectURL(blob),
-                description: entry.description || ('个人拓展 · ' + entry.name),
-                iconURL: entry.cover || makeCoverDataURL(entry.name, entry.color),
-                color1: entry.color || '#FF9800',
-                tags: ['personal'],
-                featured: true
-            };
-        });
-        this.setState({personal});
     }
 
-    /** 用户选择本地文件：.js 拓展 + 可选封面图，保存到 localStorage 并立即加载 */
-    async handlePersonalFile (e) {
-        const files = Array.from((e.target && e.target.files) || []);
-        e.target.value = '';
-        if (!files.length) return;
-        const jsFile = files.find(f => /\.js$/i.test(f.name));
-        const coverFile = files.find(f => /^image\//i.test(f.type));
-        if (!jsFile) {
-            // eslint-disable-next-line no-alert
-            alert('请选择一个 .js 拓展文件');
-            return;
+    collectInstalled () {
+        const saved = readList(MY_EXTENSIONS_KEY);
+        const manager = this.props.vm && this.props.vm.extensionManager;
+        const loaded = [];
+        if (manager && manager._loadedExtensions) {
+            manager._loadedExtensions.forEach((serviceName, id) => loaded.push(id));
         }
+        return Array.from(new Set([...saved, ...loaded]));
+    }
+
+    async handleInstall (ext) {
+        const manager = this.props.vm.extensionManager;
         try {
-            const code = await readFileAsText(jsFile);
-            const meta = extractExtensionMeta(code, jsFile.name);
-            // ASTO 内置拓展不许再进个人库：同名 id 会让 VM 判重，
-            // 点内置卡片时反而选中个人拓展的分类。
-            if (isBuiltinPersonalEntry({name: meta.name, code}, meta.realId)) {
-                // eslint-disable-next-line no-alert
-                alert('「' + meta.name + '」是 ASTO 内置拓展，已收录在「ASTO」标签下，无需上传到个人拓展库。');
-                return;
+            const builtinId = ext.builtin && manager.isBuiltinExtension(ext.extensionId || ext.id) ?
+                (ext.extensionId || ext.id) : null;
+            if (builtinId) {
+                if (!manager.isExtensionLoaded(builtinId)) {
+                    await manager.loadExtensionURL(builtinId);
+                }
+            } else if (ext.extensionURL) {
+                const urlLoaded = typeof manager.isExtensionURLLoaded === 'function' &&
+                    manager.isExtensionURLLoaded(ext.extensionURL);
+                if (!manager.isExtensionLoaded(ext.id) && !urlLoaded) {
+                    await manager.loadExtensionURL(ext.extensionURL);
+                }
+            } else {
+                await manager.loadExtensionURL(ext.id);
             }
-            let cover = null;
-            if (coverFile) {
-                const raw = await readFileAsDataURL(coverFile);
-                cover = await resizeCover(raw);
-            }
-            const id = 'personal-' + Date.now().toString(36);
-            let saved = [];
-            try {
-                saved = JSON.parse(localStorage.getItem(PERSONAL_STORAGE_KEY) || '[]');
-            } catch (err) {
-                saved = [];
-            }
-            saved.push({
-                id,
-                name: meta.name,
-                realId: meta.realId,
-                code,
-                cover,
-                color: meta.color,
-                description: meta.description
-            });
-            try {
-                localStorage.setItem(PERSONAL_STORAGE_KEY, JSON.stringify(saved));
-            } catch (err) {
-                // 存储超限：仍可加载本次会话
-            }
-            this.loadPersonalExtensions();
-            // 立即加载刚上传的拓展。关键：加载后选中脚本的真实 id（meta.realId），
-            // 而不是假的 personal-xxx，否则积木区不会出现该拓展分类。
-            const blob = new Blob([code], {type: 'text/javascript'});
-            const url = URL.createObjectURL(blob);
-            await this.props.vm.extensionManager.loadExtensionURL(url);
-            this.props.onCategorySelected(meta.realId);
+            if (this.props.onCategorySelected) this.props.onCategorySelected(ext.id);
+            const installed = Array.from(new Set([...this.collectInstalled(), ext.id]));
+            writeList(MY_EXTENSIONS_KEY, installed);
+            this.setState({installedIds: installed});
         } catch (err) {
             log.error(err);
             // eslint-disable-next-line no-alert
-            alert('个人拓展加载失败：' + (err && err.message ? err.message : err));
+            alert('安装扩展失败：' + (err && err.message ? err.message : err));
         }
     }
 
-    handleItemSelect (item) {
-        if (item.href) {
-            return;
+    handleRemove (ext) {
+        const manager = this.props.vm.extensionManager;
+        if (typeof manager.unloadExtension === 'function') {
+            manager.unloadExtension(ext.id);
         }
-
-        const extensionId = item.extensionId;
-
-        if (extensionId === PERSONAL_UPLOAD_ID) {
-            if (this.fileInputRef.current) this.fileInputRef.current.click();
-            return;
-        }
-
-        // ASTO: 内置 ST 拓展与个人拓展用真实 id 加载，加载后选中它的真实扩展分类。
-        // 若该 id 已加载（VM 按 getInfo().id 判重），直接选中分类，避免重复加载 blob URL。
-        if (item.realExtensionId) {
-            if (!item.disabled) {
-                const manager = this.props.vm.extensionManager;
-                const isAstoBuiltin = ASTO_BUILTIN_IDS.has(item.realExtensionId) ||
-                    (item.tags && item.tags.indexOf('asto') >= 0);
-                const idLoaded = manager.isExtensionLoaded(item.realExtensionId);
-                const urlLoaded = typeof manager.isExtensionURLLoaded === 'function' &&
-                    manager.isExtensionURLLoaded(item.extensionURL);
-                // 同 id 被别的拓展（多为个人库残留）占着时不要静默选中，
-                // 否则点 ASTO 内置卡片会跳到个人拓展的分类里。
-                if (isAstoBuiltin && idLoaded && !urlLoaded) {
-                    // eslint-disable-next-line no-alert
-                    alert('拓展 id「' + item.realExtensionId + '」被另一个拓展占用，请在个人拓展库中删除同名拓展后重试。');
-                    return;
-                }
-                if (idLoaded) {
-                    this.props.onCategorySelected(item.realExtensionId);
-                } else {
-                    manager.loadExtensionURL(item.extensionURL)
-                        .then(() => this.props.onCategorySelected(item.realExtensionId))
-                        .catch(err => {
-                            log.error(err);
-                            // eslint-disable-next-line no-alert
-                            alert(err);
-                        });
-                }
-            }
-            return;
-        }
-
-        if (extensionId === 'custom_extension') {
-            this.props.onOpenCustomExtensionModal();
-            return;
-        }
-
-        if (extensionId === 'procedures_enable_return') {
-            this.props.onEnableProcedureReturns();
-            this.props.onCategorySelected('myBlocks');
-            return;
-        }
-
-        const url = item.extensionURL ? item.extensionURL : extensionId;
-        if (!item.disabled) {
-            if (this.props.vm.extensionManager.isExtensionLoaded(extensionId)) {
-                this.props.onCategorySelected(extensionId);
-            } else {
-                this.props.vm.extensionManager.loadExtensionURL(url)
-                    .then(() => {
-                        this.props.onCategorySelected(extensionId);
-                    })
-                    .catch(err => {
-                        log.error(err);
-                        // eslint-disable-next-line no-alert
-                        alert(err);
-                    });
-            }
-        }
+        const installed = this.collectInstalled().filter(id => id !== ext.id);
+        writeList(MY_EXTENSIONS_KEY, installed);
+        this.setState({installedIds: installed});
     }
+
+    handleToggleFavorite (id) {
+        const favorites = this.state.favorites.includes(id) ?
+            this.state.favorites.filter(item => item !== id) :
+            [...this.state.favorites, id];
+        writeList(FAVORITES_KEY, favorites);
+        this.setState({favorites});
+    }
+
     render () {
-        let library = null;
-        if (this.state.gallery || this.state.galleryError || this.state.galleryTimedOut) {
-            library = extensionLibraryContent.map(toLibraryItem);
-            library.push('---');
-            // ASTO: 内置 ST 拓展（local，无跨域）
-            library.push(...astoExtensions.map(toLibraryItem));
-            library.push('---');
-            // ASTO: 个人拓展库（用户上传，默认只有上传卡片）
-            library.push(toLibraryItem(personalUploadCard));
-            library.push(...this.state.personal.map(toLibraryItem));
-            library.push('---');
-            if (this.state.gallery) {
-                library.push(toLibraryItem(galleryMore));
-                const locale = this.props.intl.locale;
-                library.push(
-                    ...this.state.gallery
-                        .filter(i => i.extensionId !== 'faceSensing')
-                        .map(i => translateGalleryItem(i, locale))
-                        .map(toLibraryItem)
-                );
-            } else if (this.state.galleryError) {
-                library.push(toLibraryItem(galleryError));
-            } else {
-                library.push(toLibraryItem(galleryLoading));
-            }
-        }
-
+        const {intl} = this.props;
+        const extensions = buildExtensions(intl, this.state.gallery);
         return (
-            <div style={{display: 'flex', flex: 1, minHeight: 0, flexDirection: 'column'}}>
-            <input
-                ref={this.fileInputRef}
-                type="file"
-                accept=".js,text/javascript,application/javascript,image/*"
-                multiple
-                onChange={this.handlePersonalFile}
-                style={{display: 'none'}}
-            />
-            <LibraryComponent
-                data={library}
-                filterable
-                persistableKey="extensionId"
+            <Modal
+                fullScreen
+                contentLabel="扩展库"
                 id="extensionLibrary"
-                tags={extensionTags}
-                title={this.props.intl.formatMessage(messages.extensionTitle)}
-                visible={this.props.visible}
-                onItemSelected={this.handleItemSelect}
                 onRequestClose={this.props.onRequestClose}
-            />
-            </div>
+                windowWidth={980}
+                windowHeight={720}
+            >
+                <AstoExtensionHub
+                    extensions={extensions}
+                    installedIds={this.state.installedIds}
+                    favorites={this.state.favorites}
+                    loading={this.state.loading}
+                    onInstall={this.handleInstall}
+                    onRemove={this.handleRemove}
+                    onToggleFavorite={this.handleToggleFavorite}
+                />
+            </Modal>
         );
     }
 }
@@ -465,8 +351,6 @@ class ExtensionLibrary extends React.PureComponent {
 ExtensionLibrary.propTypes = {
     intl: intlShape.isRequired,
     onCategorySelected: PropTypes.func,
-    onEnableProcedureReturns: PropTypes.func,
-    onOpenCustomExtensionModal: PropTypes.func,
     onRequestClose: PropTypes.func,
     visible: PropTypes.bool,
     vm: PropTypes.instanceOf(VM).isRequired // eslint-disable-line react/no-unused-prop-types

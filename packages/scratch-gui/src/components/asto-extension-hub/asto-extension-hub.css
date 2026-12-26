@@ -1,0 +1,361 @@
+@import "../../css/asto-tokens.css";
+
+/* ASTO: SKY Mods 风格扩展库 —— 左侧分类导航 + 右侧卡片网格 */
+.root {
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    font-family: $asto-font-family;
+    color: $asto-text;
+    background-color: $asto-surface;
+    user-select: none;
+}
+
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 12.6rem;
+    min-height: 0;
+    padding: 0.8rem 0.65rem;
+    border-right: 1px solid $asto-border;
+    background-color: $asto-surface-subtle;
+    overflow-y: auto;
+}
+
+.searchBox {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 2.15rem;
+    padding: 0 0.6rem;
+    margin-bottom: 0.65rem;
+    border: 1px solid $asto-border;
+    border-radius: $asto-control-radius;
+    background-color: $asto-surface;
+    color: $asto-text-muted;
+}
+
+.searchBox:focus-within {
+    border-color: $asto-accent-ui;
+}
+
+.searchIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.searchBox input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: $asto-text;
+    font-family: inherit;
+    font-size: 0.78rem;
+}
+
+.searchBox input::placeholder {
+    color: $asto-text-muted;
+    opacity: 0.7;
+}
+
+.navList {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+}
+
+.navSectionTitle {
+    padding: 0.7rem 0.6rem 0.3rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: $asto-text-muted;
+    opacity: 0.75;
+}
+
+.navDivider {
+    height: 1px;
+    margin: 0.55rem 0.25rem;
+    background-color: $asto-border;
+}
+
+.navItem {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border: 0;
+    border-radius: $asto-control-radius;
+    background: transparent;
+    color: $asto-text-muted;
+    font-family: inherit;
+    font-size: 0.8rem;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.navItem:hover {
+    background-color: $asto-hover;
+    color: $asto-text;
+}
+
+.navActive {
+    background-color: $asto-accent-faint;
+    color: $asto-text;
+    font-weight: 600;
+}
+
+.navDot {
+    flex: 0 0 0.45rem;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+}
+
+.navLabel {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.navCount {
+    flex: 0 0 auto;
+    font-size: 0.68rem;
+    color: $asto-text-muted;
+    opacity: 0.8;
+}
+
+.main {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+}
+
+.contentHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 0 0 auto;
+    height: 3.1rem;
+    padding: 0 1.15rem;
+    border-bottom: 1px solid $asto-border;
+}
+
+.heading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.gridIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    opacity: 0.85;
+}
+
+.count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.35rem;
+    height: 1.25rem;
+    padding: 0 0.35rem;
+    border-radius: $asto-radius-pill;
+    background-color: $asto-surface-subtle;
+    border: 1px solid $asto-border;
+    color: $asto-text-muted;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.sortWrap {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: $asto-text-muted;
+    font-size: 0.76rem;
+}
+
+.sortWrap select {
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: $asto-text-muted;
+    font-family: inherit;
+    font-size: 0.76rem;
+    cursor: pointer;
+}
+
+.sortWrap select option {
+    background-color: $asto-surface;
+    color: $asto-text;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+    align-content: start;
+    gap: 0.9rem;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 1rem 1.15rem 1.4rem;
+    overflow-y: auto;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    min-height: 15.2rem;
+    padding: 0.65rem;
+    border: 1px solid $asto-border;
+    border-radius: 0.75rem;
+    background-color: $asto-surface-subtle;
+}
+
+.cover {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    margin-bottom: 0.6rem;
+    border-radius: 0.45rem;
+    overflow: hidden;
+}
+
+.cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.coverFallback {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: #fff;
+    opacity: 0.9;
+}
+
+.badge {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: 0.3rem;
+    background-color: #ff8c1a;
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.name {
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.description {
+    flex: 1 1 auto;
+    margin-top: 0.3rem;
+    font-size: 0.72rem;
+    line-height: 1.4;
+    color: $asto-text-muted;
+    text-align: center;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.65rem;
+}
+
+.installBtn,
+.removeBtn {
+    flex: 1 1 auto;
+    height: 1.9rem;
+    border: 0;
+    border-radius: 0.4rem;
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.installBtn {
+    background-color: #4c97ff;
+    color: #fff;
+}
+
+.installBtn:hover {
+    background-color: #3d86f0;
+}
+
+.removeBtn {
+    background-color: rgba(168, 102, 45, 0.24);
+    border: 1px solid rgba(205, 130, 64, 0.45);
+    color: #e2a26a;
+}
+
+.removeBtn:hover {
+    background-color: rgba(168, 102, 45, 0.36);
+}
+
+.starBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 1.9rem;
+    width: 1.9rem;
+    height: 1.9rem;
+    border: 1px solid $asto-border;
+    border-radius: 50%;
+    background-color: transparent;
+    color: $asto-text-muted;
+    font-size: 0.85rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.starBtn:hover {
+    border-color: $asto-accent-ui;
+    color: $asto-text;
+}
+
+.starActive {
+    color: #ffb300;
+    border-color: rgba(255, 179, 0, 0.45);
+}
+
+.empty {
+    grid-column: 1 / -1;
+    padding: 3rem 0;
+    text-align: center;
+    font-size: 0.82rem;
+    color: $asto-text-muted;
+}

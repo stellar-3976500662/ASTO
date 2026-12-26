@@ -10,6 +10,7 @@
 .unsandboxed-container {
     display: flex;
     align-items: center;
+    justify-content: center;
 }
 .unsandboxed-checkbox {
     margin-right: 8px;

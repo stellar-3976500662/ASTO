@@ -2,10 +2,18 @@
 @import "../../css/colors.css";
 @import "../../css/z-index.css";
 
+/* ASTO: 整体收紧 UI 尺度（rem 基准 16px -> 14px），让编辑器更轻盈不臃肿；
+   舞台与积木画布均以 px 定位，不受影响。 */
+html {
+    font-size: 14px;
+}
+
 .page-wrapper {
     height: 100%;
+    min-height: 0;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
 }
 
 .body-wrapper {
@@ -13,6 +21,8 @@
     /* Standard flex item fix: allow the page to shrink below its content's
        intrinsic width so the desktop window can be narrower than 1024px. */
     min-width: 0;
+    min-height: 0;
+    overflow: hidden;
     background-color: $ui-primary;
 }
 
@@ -57,6 +67,9 @@
 
     display: flex;
     flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
 }
 
 /* ASTO: 标签栏竖排在积木区左侧（代码/造型/声音） */
@@ -64,7 +77,7 @@
     /* !important 必需：TurboWarp 查找栏插件 (find-bar/userstyle.css) 会注入
        [class*="gui_tab-list_"] { width: 100% } 把标签栏撑满整行，
        导致竖排标签把积木面板挤成 0 宽、积木区空白。此处提权锁定窄列。 */
-    width: 3.6rem !important; /* 竖排标签栏宽度，紧贴积木分类栏左侧 */
+    width: 3.1rem !important; /* 竖排标签栏宽度，紧贴积木分类栏左侧 */
     height: 100% !important;
     display: flex;
     flex-direction: column;
@@ -231,6 +244,9 @@
 .tabs {
     position: relative;
     flex-grow: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
     display: flex;
     flex-direction: row; /* ASTO: 标签栏竖排在左，内容面板在右 */
 }
@@ -238,6 +254,8 @@
 .tab-panel {
     position: relative;
     flex-grow: 1;
+    min-height: 0;
+    min-width: 0;
     display: none;
 }
 
@@ -255,6 +273,10 @@
 
 .tab-panel.is-selected {
     display: flex;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
     animation: astoTabPanelIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 

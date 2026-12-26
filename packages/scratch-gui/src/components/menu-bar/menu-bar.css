@@ -3,6 +3,8 @@
 @import "../../css/z-index.css";
 
 .menu-bar {
+    position: relative;
+    z-index: $z-index-menu-bar; /* 加载页(490)不得盖住菜单栏与三个窗口控制按钮 */
     display: flex;
     flex-direction: row;
     justify-content: space-between;
@@ -48,13 +50,13 @@
     justify-content: center;
 }
 
-/* ASTO: 菜单栏最右侧品牌 LOGO（LOGO2.svg，颜色跟随当前主题） */
+/* ASTO: 品牌 LOGO（LOGO2.svg，紧跟“调试”按钮，随对齐方式移动、颜色跟随主题） */
 .asto-logo {
     display: block;
     height: 1.35rem;
     width: auto;
     color: inherit;
-    margin: 0 0.55rem;
+    margin: 0 0.2rem;
     flex: 0 0 auto;
     align-self: center;
     user-select: none;

@@ -151,44 +151,54 @@ export default async function createPerformanceTab({ debug, addon, console, msg 
     },
   });
 
-  // Holds the times of each frame drawn in the last second.
-  // The length of this list is effectively the FPS.
+  // Holds the times of each VM step / rendered frame in the last second.
+  // The length of these lists is effectively the FPS.
+  const stepTimes = [];
   const renderTimes = [];
 
-  // The last time we pushed a new datapoint to the graph
-  let lastFpsTime = now() + 3000;
+  // The last time we pushed a new datapoint to the graph.
+  // ASTO: sample immediately instead of waiting 4 seconds before the first point.
+  let lastFpsTime = now() - 1000;
 
   debug.addAfterStepCallback(() => {
     if (isPaused()) {
       return;
     }
     const time = now();
+    while (stepTimes.length > 0 && stepTimes[0] <= time - 1000) stepTimes.shift();
+    stepTimes.push(time);
+  });
 
-    // Remove all frame times older than 1 second in renderTimes
+  // ASTO: independent rAF sampler so charts always show live data even if the
+  // VM step wrapper is missing or the editor is idle.
+  let rafId = null;
+  const sampleFrame = () => {
+    const time = now();
     while (renderTimes.length > 0 && renderTimes[0] <= time - 1000) renderTimes.shift();
     renderTimes.push(time);
 
-    if (time - lastFpsTime > 1000) {
+    if (time - lastFpsTime >= 1000) {
       lastFpsTime = time;
-
+      const source = stepTimes.length > 0 ? stepTimes : renderTimes;
       const maxFps = getMaxFps();
       const fpsData = fpsChart.data.datasets[0].data;
       fpsData.shift();
-      fpsData.push(Math.min(renderTimes.length, maxFps));
-      // Incase we switch between 30FPS and 60FPS, update the max height of the chart.
-      // TW: this is a suggested max due to FPS=0 using rAF case
+      fpsData.push(Math.min(source.length, maxFps));
       fpsChart.options.scales.y.suggestedMax = maxFps;
 
       const clonesData = performanceClonesChart.data.datasets[0].data;
       clonesData.shift();
-      clonesData.push(vm.runtime._cloneCounter);
+      clonesData.push(vm.runtime._cloneCounter || 0);
 
-      if (isVisible) {
-        fpsChart.update();
-        performanceClonesChart.update();
-      }
+      fpsChart.update();
+      performanceClonesChart.update();
     }
-  });
+    if (isVisible) {
+      rafId = requestAnimationFrame(sampleFrame);
+    } else {
+      rafId = null;
+    }
+  };
 
   content.appendChild(fpsElements.title);
   content.appendChild(fpsElements.canvas);
@@ -232,10 +242,16 @@ export default async function createPerformanceTab({ debug, addon, console, msg 
   const show = () => {
     isVisible = true;
     updateChartTheme();
+    lastFpsTime = now() - 1000;
+    if (rafId === null) rafId = requestAnimationFrame(sampleFrame);
     window.dispatchEvent(new CustomEvent("saDebuggerPerformanceTabShown"));
   };
   const hide = () => {
     isVisible = false;
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
   };
 
   return {

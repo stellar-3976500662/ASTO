@@ -19,6 +19,7 @@ import DropAreaHOC from '../lib/drop-area-hoc.jsx';
 
 import {connect} from 'react-redux';
 import storage from '../lib/storage';
+import {setBackpackOffset} from '../lib/asto-window-registry';
 import VM from 'scratch-vm';
 
 const dragTypes = [DragConstants.COSTUME, DragConstants.SOUND, DragConstants.SPRITE];
@@ -79,6 +80,7 @@ class Backpack extends React.Component {
     componentWillUnmount () {
         this.props.vm.removeListener('BLOCK_DRAG_END', this.handleBlockDragEnd);
         this.props.vm.removeListener('BLOCK_DRAG_UPDATE', this.handleBlockDragUpdate);
+        setBackpackOffset(0);
     }
     getBackpackAssetURL (asset) {
         return `${this.props.host}/${asset.assetId}.${asset.dataFormat}`;
@@ -89,6 +91,8 @@ class Backpack extends React.Component {
             // Emit resize on window to get blocks to resize
             window.dispatchEvent(new Event('resize'));
         });
+        // ASTO: 书包展开时 DOCK 同步上移，避免遮挡书包内容
+        setBackpackOffset(newState ? 96 : 0);
         if (newState) {
             this.getContents();
         }

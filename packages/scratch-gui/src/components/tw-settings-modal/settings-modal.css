@@ -2,27 +2,25 @@
 @import "../../css/filters.css";
 @import "../../css/asto-tokens.css";
 
-/* ASTO: 高级设置——分区标题 + 设置行统一 Win11 排版 */
+/* ASTO: 高级设置——分区标题 + 设置行统一 Win11 排版，随窗口尺寸自适应铺满 */
 .modal-content {
-    width: 750px;
+    width: 100%;
     max-width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
 }
 
 .body {
+    flex: 1 1 auto;
+    min-height: 0;
     background: $asto-surface;
     padding: $asto-content-padding;
     color: $asto-text;
     font-family: $asto-font-family;
     font-size: 0.875rem;
-    min-height: 150px;
-    max-height: calc(100vh - 220px);
     overflow-y: auto;
-}
-
-@media (max-height: 600px) {
-    .body {
-        max-height: calc(100vh - 150px);
-    }
 }
 
 .setting {

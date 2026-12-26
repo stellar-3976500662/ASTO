@@ -4,6 +4,17 @@
     width: 1.5rem;
 }
 
+/* ASTO: 调试/设置按钮的 ASTO LOGO，跟随菜单栏文字颜色 */
+.asto-logo {
+    display: block;
+    height: 1.15rem;
+    width: auto;
+    color: inherit;
+    flex: 0 0 auto;
+    align-self: center;
+    user-select: none;
+}
+
 .theme-label {
     flex: 1;
 }

@@ -2,6 +2,7 @@
 @import "../../css/units.css";
 @import "../../css/typography.css";
 @import "../../css/z-index.css";
+@import "../../css/asto-tokens.css";
 
 /* from scratch-www */
 $active-gray: hsla(0, 0%, 0%, .1);
@@ -22,9 +23,10 @@ $ui-gray: hsla(0, 0%, 95%, 1);
 .modal-content {
     margin: 100px auto;
     outline: none;
-    border: .25rem solid $ui-white-transparent;
+    border: 1px solid $asto-border;
+    background-color: $asto-surface;
     padding: 0;
-    border-radius: $space;
+    border-radius: $asto-radius-window;
     user-select: none;
     width: 640px;
 

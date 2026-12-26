@@ -2,11 +2,13 @@ import './import-first';
 
 import React from 'react';
 import {compose} from 'redux';
+import {IconProvider} from '@icon-park/react/es/runtime';
 import AppStateHOC from '../lib/app-state-hoc.jsx';
 import TWEmbedFullScreenHOC from '../lib/tw-embed-fullscreen-hoc.jsx';
 import TWStateManagerHOC from '../lib/tw-state-manager-hoc.jsx';
 import runAddons from '../addons/entry';
 import {Theme} from '../lib/themes/index.js';
+import {ASTO_ICON_CONFIGS} from '../lib/asto-glyph.jsx';
 
 import GUI from './render-gui.jsx';
 import TWWindchimeSubmitter from '../containers/tw-windchime-submitter.jsx';
@@ -57,14 +59,14 @@ const WrappedGUI = compose(
     TWEmbedFullScreenHOC
 )(Embed);
 
-render(<WrappedGUI
+render(<IconProvider value={ASTO_ICON_CONFIGS}><WrappedGUI
     isEmbedded
     projectId={projectId}
     onVmInit={onVmInit}
     onProjectLoaded={onProjectLoaded}
     routingStyle="none"
     theme={Theme.light}
-/>);
+/></IconProvider>);
 
 if (urlParams.has('addons')) {
     runAddons();

@@ -625,6 +625,28 @@ class ExtensionManager {
     isExtensionURLLoaded (url) {
         return Object.values(this.workerURLs).includes(url);
     }
+
+    /**
+     * ASTO: 卸载已加载的扩展。扩展库「我的」里点删除时调用，
+     * 同步清理分类/积木注册，让工具箱即时移除该分类，无需重载编辑器。
+     */
+    unloadExtension (extensionId) {
+        if (!extensionId || !this._loadedExtensions.has(extensionId)) return false;
+        const serviceName = this._loadedExtensions.get(extensionId);
+        this._loadedExtensions.delete(extensionId);
+        const workerId = +String(serviceName).split('.')[1];
+        if (Number.isFinite(workerId) && this.workerURLs[workerId]) {
+            delete this.workerURLs[workerId];
+        }
+        const runtime = this.runtime;
+        if (runtime) {
+            if (Array.isArray(runtime._blockInfo)) {
+                runtime._blockInfo = runtime._blockInfo.filter(info => info.id !== extensionId);
+            }
+            runtime.emit('EXTENSION_REMOVED', extensionId);
+        }
+        return true;
+    }
 }
 
 module.exports = ExtensionManager;

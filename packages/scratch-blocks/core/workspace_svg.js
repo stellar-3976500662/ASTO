@@ -503,6 +503,10 @@ Blockly.WorkspaceSvg.prototype.createDom = function(opt_backgroundClass) {
 Blockly.WorkspaceSvg.prototype.dispose = function() {
   // Stop rerendering.
   this.rendered = false;
+  if (this._astoRenderRaf) {
+    cancelAnimationFrame(this._astoRenderRaf);
+    this._astoRenderRaf = 0;
+  }
   if (this.currentGesture_) {
     this.currentGesture_.cancel();
   }
@@ -1003,10 +1007,88 @@ Blockly.WorkspaceSvg.prototype.setVisible = function(isVisible) {
 Blockly.WorkspaceSvg.prototype.render = function() {
   // Generate list of all blocks.
   var blocks = this.getAllBlocks();
-  // Render each block.
-  for (var i = blocks.length - 1; i >= 0; i--) {
-    blocks[i].render(false);
+  // ASTO: cancel any in-flight chunked render before starting a new one.
+  if (this._astoRenderRaf) {
+    cancelAnimationFrame(this._astoRenderRaf);
+    this._astoRenderRaf = 0;
   }
+  // Small workspaces keep the original synchronous behavior.
+  if (blocks.length <= 600) {
+    for (var i = blocks.length - 1; i >= 0; i--) {
+      blocks[i].render(false);
+    }
+    this.queueIntersectionCheck();
+    return;
+  }
+
+  // ASTO: large workspaces render viewport blocks immediately, then stream the
+  // rest in short rAF slices so tens of thousands of blocks never freeze the UI.
+  var metrics = this.getMetrics();
+  var scale = this.scale || 1;
+  var left = -(this.scrollX + (metrics ? metrics.absoluteLeft : 0)) / scale - 300;
+  var top = -(this.scrollY + (metrics ? metrics.absoluteTop : 0)) / scale - 300;
+  var right = left + (metrics ? metrics.viewWidth / scale : 1000) + 600;
+  var bottom = top + (metrics ? metrics.viewHeight / scale : 800) + 600;
+
+  var visible = [];
+  var deferred = [];
+  for (var j = blocks.length - 1; j >= 0; j--) {
+    var b = blocks[j];
+    var xy = b.getRelativeToSurfaceXY();
+    var w = b.width || 0;
+    var h = b.height || 0;
+    if (xy.x + w >= left && xy.x <= right && xy.y + h >= top && xy.y <= bottom) {
+      visible.push(b);
+    } else {
+      deferred.push(b);
+    }
+  }
+  for (var v = 0; v < visible.length; v++) {
+    visible[v].render(false);
+  }
+  this.queueIntersectionCheck();
+
+  if (deferred.length) {
+    this.queueBlockRender(deferred);
+  }
+};
+
+/**
+ * ASTO: render a large list of blocks in short rAF slices so the main thread
+ * stays responsive even with tens of thousands of blocks.
+ * @param {!Array.<!Blockly.BlockSvg>} blocks Blocks to render.
+ */
+Blockly.WorkspaceSvg.prototype.queueBlockRender = function(blocks) {
+  if (this._astoRenderRaf) {
+    cancelAnimationFrame(this._astoRenderRaf);
+    this._astoRenderRaf = 0;
+  }
+  if (!blocks || !blocks.length) return;
+  this._astoRenderQueue = blocks;
+  this._astoRenderCursor = 0;
+  var ws = this;
+  var step = function () {
+    var queue = ws._astoRenderQueue;
+    if (!queue || !ws.rendered) {
+      ws._astoRenderQueue = null;
+      ws._astoRenderRaf = 0;
+      return;
+    }
+    var cursor = ws._astoRenderCursor;
+    var start = Date.now();
+    while (cursor < queue.length && Date.now() - start < 8) {
+      queue[cursor++].render(false);
+    }
+    ws._astoRenderCursor = cursor;
+    if (cursor < queue.length) {
+      ws._astoRenderRaf = requestAnimationFrame(step);
+    } else {
+      ws._astoRenderQueue = null;
+      ws._astoRenderRaf = 0;
+      ws.queueIntersectionCheck();
+    }
+  };
+  this._astoRenderRaf = requestAnimationFrame(step);
 };
 
 /**
@@ -1449,19 +1531,39 @@ Blockly.WorkspaceSvg.prototype.onMouseWheel_ = function(e) {
     Blockly.WidgetDiv.hide(true);
     Blockly.DropDownDiv.hideWithoutAnimation();
 
-    var x = this.scrollX - e.deltaX * multiplier;
-    var y = this.scrollY - e.deltaY * multiplier;
+    // ASTO: 高频滚轮事件按帧合并；多积木时 getMetrics() 很贵，连续滚动复用缓存
+    var dx = e.deltaX * multiplier;
+    var dy = e.deltaY * multiplier;
 
     if (e.shiftKey && e.deltaX === 0) {
       // Scroll horizontally (based on vertical scroll delta)
       // This is needed as for some browser/system combinations which do not
       // set deltaX. See #1662.
-      x = this.scrollX - e.deltaY * multiplier;
-      y = this.scrollY; // Don't scroll vertically
+      dx = e.deltaY * multiplier;
+      dy = 0;
     }
 
-    this.startDragMetrics = this.getMetrics();
-    this.scroll(x, y);
+    this._astoWheelDX = (this._astoWheelDX || 0) + dx;
+    this._astoWheelDY = (this._astoWheelDY || 0) + dy;
+    if (!this._astoWheelRaf) {
+      var ws = this;
+      this._astoWheelRaf = requestAnimationFrame(function() {
+        ws._astoWheelRaf = 0;
+        var mx = ws._astoWheelDX || 0;
+        var my = ws._astoWheelDY || 0;
+        ws._astoWheelDX = 0;
+        ws._astoWheelDY = 0;
+        var now = Date.now();
+        var rev = Blockly.BlockSvg._astoGeomRev || 0;
+        if (!ws.startDragMetrics || !ws._astoWheelMetricsAt ||
+            now - ws._astoWheelMetricsAt > 220 || ws._astoWheelGeomRev !== rev) {
+          ws.startDragMetrics = ws.getMetrics();
+          ws._astoWheelMetricsAt = now;
+          ws._astoWheelGeomRev = rev;
+        }
+        ws.scroll(ws.scrollX - mx, ws.scrollY - my);
+      });
+    }
   }
   e.preventDefault();
 };

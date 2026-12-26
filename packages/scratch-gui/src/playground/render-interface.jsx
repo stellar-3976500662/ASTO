@@ -29,6 +29,7 @@ import SBFileUploaderHOC from '../lib/sb-file-uploader-hoc.jsx';
 import TWPackagerIntegrationHOC from '../lib/tw-packager-integration-hoc.jsx';
 import {openAstoWindow} from '../reducers/asto-windows';
 import SettingsStore from '../addons/settings-store-singleton';
+import '../css/asto-motion.css';
 import '../lib/tw-fix-history-api';
 import GUI from './render-gui.jsx';
 import MenuBar from '../components/menu-bar/menu-bar.jsx';
@@ -73,7 +74,8 @@ const WrappedMenuBar = compose(
 
 if (AddonChannels.reloadChannel) {
     AddonChannels.reloadChannel.addEventListener('message', () => {
-        location.reload();
+        // ASTO: 插件热刷新，绝不整页重载编辑器。
+        window.dispatchEvent(new CustomEvent('asto:addons-hot-refresh'));
     });
 }
 

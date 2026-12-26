@@ -1,22 +1,37 @@
 @import "../../css/colors.css";
 @import "../../css/asto-tokens.css";
 
-/* ASTO: 安全权限确认——拒绝/允许并排，统一控件尺寸与配色 */
+/* ASTO: 安全权限确认——内容居中，拒绝/同意全部/允许三按钮并排 */
 .modal-content {
-    width: 440px;
+    width: 480px;
     max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
 }
 
 .body {
+    width: 100%;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     background: $asto-surface;
     padding: $asto-content-padding;
     color: $asto-text;
     font-size: 0.875rem;
     line-height: 1.6;
+    text-align: center;
+}
+
+.body > div:first-child {
+    width: 100%;
 }
 
 .body p {
     margin: 0 0 0.75rem;
+    text-align: center;
 }
 
 .body p:last-of-type {
@@ -25,7 +40,9 @@
 
 .buttons {
     display: flex;
+    width: 100%;
     gap: 0.625rem;
+    margin-top: 1rem;
 }
 
 .buttons :disabled {
@@ -34,6 +51,7 @@
 }
 
 .denyButton,
+.allowAllButton,
 .allowButton {
     flex: 1 1 0;
     font-family: $asto-font-family;
@@ -55,6 +73,17 @@
 .denyButton:hover {
     background-color: $asto-danger-hover;
     border-color: $asto-danger-hover;
+}
+
+.allowAllButton {
+    background-color: var(--asto-accent, #29b6f6);
+    border: 1px solid var(--asto-accent, #29b6f6);
+    color: #fff;
+}
+
+.allowAllButton:hover {
+    background-color: #039be5;
+    border-color: #039be5;
 }
 
 .allowButton {

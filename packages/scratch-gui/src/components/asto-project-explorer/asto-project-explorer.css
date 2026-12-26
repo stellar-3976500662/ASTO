@@ -1,0 +1,774 @@
+@import "../../css/asto-tokens.css";
+
+/* ASTO 工程文件管理器：文件树 + 代码编辑 + 一键应用回作品 */
+.root {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    background: $asto-surface-subtle;
+    color: $asto-text;
+    font-family: $asto-font-family;
+    font-size: 0.85rem;
+    padding-bottom: 3.8rem; /* 为底部悬浮 DOCK 预留空间，底栏不被遮挡 */
+    overflow: hidden;
+}
+
+/* 工程界面内仅文件树与代码区各自滚动，其余工具栏固定在一屏内 */
+.tree,
+.codeInput {
+    scrollbar-width: thin;
+    scrollbar-color: $asto-border-strong transparent;
+    overscroll-behavior: contain;
+}
+
+.tree::-webkit-scrollbar,
+.codeInput::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.tree::-webkit-scrollbar-thumb,
+.codeInput::-webkit-scrollbar-thumb {
+    background: $asto-border-strong;
+    border-radius: 4px;
+}
+
+.tree::-webkit-scrollbar-track,
+.codeInput::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.highlightLayer {
+    scrollbar-width: none;
+}
+
+.highlightLayer::-webkit-scrollbar {
+    display: none;
+}
+
+.topBar {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    height: 2.2rem;
+    flex: 0 0 auto;
+    padding: 0 0.8rem;
+    border-bottom: 1px solid $asto-border;
+    background: $asto-surface;
+}
+
+.topTitle {
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+
+.dirtyBadge {
+    padding: 0.1rem 0.45rem;
+    border-radius: $asto-radius-pill;
+    background: $asto-warning-bg;
+    border: 1px solid $asto-warning-border;
+    color: $asto-warning-text;
+    font-size: 0.7rem;
+}
+
+.topProject {
+    color: $asto-text-muted;
+    font-size: 0.78rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 16rem;
+}
+
+.topCount {
+    margin-left: auto;
+    color: $asto-text-muted;
+    font-size: 0.78rem;
+}
+
+.workspace {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    gap: 0.45rem;
+    padding: 0.45rem;
+    overflow: hidden;
+}
+
+.sidebar {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 clamp(190px, 26%, 360px);
+    min-width: 180px;
+    max-width: 420px;
+    min-height: 0;
+    background: $asto-surface;
+    border: 1px solid $asto-border;
+    border-radius: $asto-radius-control;
+    overflow: hidden;
+}
+
+.searchRow {
+    position: relative;
+    display: flex;
+    gap: 0.4rem;
+    padding: 0.45rem 0.55rem 0.35rem;
+    flex: 0 0 auto;
+}
+
+.searchInput {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 1.9rem;
+    padding: 0 0.65rem;
+    border: 1px solid $asto-border-strong;
+    border-radius: $asto-control-radius;
+    background: $asto-surface-subtle;
+    color: $asto-text;
+    font-family: inherit;
+    font-size: 0.82rem;
+    outline: none;
+}
+
+.searchInput:focus {
+    border-color: $asto-accent-ui;
+    box-shadow: 0 0 0 2px $asto-accent-ring;
+}
+
+.addButton {
+    flex: 0 0 1.9rem;
+    height: 1.9rem;
+    border: 1px solid $asto-border-strong;
+    border-radius: $asto-control-radius;
+    background: $asto-surface-subtle;
+    color: $asto-text;
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.addButton:hover {
+    background: $asto-accent-soft;
+    border-color: $asto-accent-ui;
+}
+
+.fileCount {
+    flex: 0 0 auto;
+    padding: 0 0.65rem 0.35rem;
+    color: $asto-text-muted;
+    font-size: 0.75rem;
+}
+
+.tree {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 0.35rem 0.45rem;
+}
+
+.treeFolder {
+    display: flex;
+    flex-direction: column;
+}
+
+.treeRow {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    width: 100%;
+    min-height: 1.65rem;
+    padding: 0 0.4rem;
+    border: 0;
+    border-radius: $asto-control-radius;
+    background: transparent;
+    color: $asto-text;
+    font-family: inherit;
+    font-size: 0.8rem;
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.treeRow:hover {
+    background: $asto-hover;
+}
+
+.treeRowSelected,
+.treeRowSelected:hover {
+    background: $asto-accent-soft;
+    color: $asto-text;
+    font-weight: 600;
+}
+
+.caret {
+    flex: 0 0 0.7rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: $asto-text-muted;
+    font-size: 0.65rem;
+}
+
+.folderGlyph {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+}
+
+.fileGlyph {
+    flex: 0 0 1.15rem;
+    height: 1.05rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.62rem;
+    font-weight: 700;
+    color: #d97822;
+    border-radius: 0.2rem;
+    background: rgba(217, 120, 34, 0.12);
+}
+
+.glyph_json {
+    color: #2b8fd6;
+    background: rgba(43, 143, 214, 0.12);
+}
+
+.glyph_js {
+    color: #c49000;
+    background: rgba(196, 144, 0, 0.14);
+}
+
+.glyph_wav,
+.glyph_mp3,
+.glyph_ogg {
+    color: #8a5cd6;
+    background: rgba(138, 92, 214, 0.12);
+}
+
+.treeName {
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.modifiedDot {
+    flex: 0 0 0.38rem;
+    width: 0.38rem;
+    height: 0.38rem;
+    border-radius: 50%;
+    background: $asto-accent-ui;
+}
+
+.editorPane {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    background: $asto-surface;
+    border: 1px solid $asto-border;
+    border-radius: $asto-radius-control;
+    overflow: hidden;
+}
+
+.editorHeader {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 0 0 auto;
+    min-height: 2.2rem;
+    padding: 0 0.65rem;
+    border-bottom: 1px solid $asto-border;
+    background: $asto-surface;
+}
+
+.fileName {
+    font-weight: 700;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.draftBadge {
+    flex: 0 0 auto;
+    padding: 0.1rem 0.45rem;
+    border-radius: $asto-radius-pill;
+    background: $asto-warning-bg;
+    border: 1px solid $asto-warning-border;
+    color: $asto-warning-text;
+    font-size: 0.7rem;
+    white-space: nowrap;
+}
+
+.editorActions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-left: auto;
+}
+
+.actionButton {
+    height: 1.7rem;
+    padding: 0 0.65rem;
+    border: 1px solid $asto-border-strong;
+    border-radius: $asto-control-radius;
+    background: $asto-surface-subtle;
+    color: $asto-text;
+    font-family: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+.actionButton:hover:not(:disabled) {
+    background: $asto-accent-soft;
+    border-color: $asto-accent-ui;
+}
+
+.actionButton:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.langBadge {
+    padding: 0.25rem 0.6rem;
+    border-radius: $asto-radius-pill;
+    background: $asto-accent-soft;
+    color: $asto-text;
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+.errorBadge {
+    flex: 0 0 auto;
+    padding: 0.1rem 0.45rem;
+    border-radius: $asto-radius-pill;
+    background: $asto-danger;
+    border: 1px solid $asto-danger;
+    color: #fff;
+    font-size: 0.7rem;
+    white-space: nowrap;
+}
+
+.editor {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    background: $asto-surface;
+    font-family: "Cascadia Code", "Consolas", "SFMono-Regular", Menlo, monospace;
+}
+
+.gutter {
+    flex: 0 0 3.1rem;
+    overflow: hidden;
+    padding: 0.6rem 0.4rem 0.6rem 0;
+    border-right: 1px solid $asto-border;
+    background: $asto-surface-subtle;
+    color: $asto-text-muted;
+    text-align: right;
+    user-select: none;
+}
+
+.lineNo {
+    white-space: pre;
+}
+
+.codeArea {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.codeArea:focus-within {
+    outline: 1px solid $asto-accent-ui;
+    outline-offset: -1px;
+}
+
+.highlightLayer,
+.codeInput {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0.6rem 0.8rem;
+    border: 0;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    tab-size: 2;
+    letter-spacing: 0;
+}
+
+.highlightLayer {
+    overflow: hidden;
+    pointer-events: none;
+    color: $asto-text;
+    white-space: pre;
+}
+
+.codeInput {
+    overflow: auto;
+    resize: none;
+    outline: none;
+    background: transparent;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    caret-color: $asto-text;
+    white-space: pre;
+}
+
+.codeInput::selection {
+    background: $asto-accent-soft;
+}
+
+.wrapOn {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.wrapOff {
+    white-space: pre;
+}
+
+.tokKey {
+    color: #1f6feb;
+}
+
+.tokStr {
+    color: #0a8239;
+}
+
+.tokNum {
+    color: #b35900;
+}
+
+.tokBool {
+    color: #8250df;
+    font-weight: 600;
+}
+
+.tokPunct {
+    color: $asto-text-muted;
+}
+
+.tokComment {
+    color: #8a94a6;
+    font-style: italic;
+}
+
+.tokKeyword {
+    color: #8250df;
+    font-weight: 600;
+}
+
+.tokTag {
+    color: #1f6feb;
+}
+
+.tokAttr {
+    color: #b35900;
+}
+
+.minimap {
+    flex: 0 0 2.8rem;
+    min-width: 0;
+    overflow: hidden;
+    border-left: 1px solid $asto-border;
+    background: $asto-surface-subtle;
+    user-select: none;
+}
+
+.minimapTrack {
+    position: relative;
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+}
+
+.minimapTrack:active {
+    cursor: grabbing;
+}
+
+.minimapRows {
+    position: relative;
+    height: 100%;
+    width: 100%;
+}
+
+.minimapRow {
+    min-height: 1px;
+    display: flex;
+    align-items: center;
+}
+
+.minimapRow > span {
+    display: block;
+    height: 1px;
+    border-radius: 1px;
+    background: $asto-text-muted;
+    opacity: 0.4;
+}
+
+/* 灰色显示区：表示当前代码可视范围，按住拖动即可直接移动代码 */
+.minimapViewport {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 10%;
+    background: rgba(128, 128, 128, 0.36);
+    border-top: 1px solid $asto-border-strong;
+    border-bottom: 1px solid $asto-border-strong;
+    pointer-events: none;
+}
+
+.mKey {
+    background: #1f6feb;
+}
+
+.mCode {
+    background: #0a8239;
+}
+
+.mPunct {
+    background: #b35900;
+}
+
+.mComment {
+    background: #8a94a6;
+}
+
+.emptyEditor,
+.binaryView {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.8rem;
+    flex: 1 1 auto;
+    min-height: 0;
+    color: $asto-text-muted;
+    overflow: auto;
+}
+
+.binaryMeta {
+    font-size: 0.78rem;
+    color: $asto-text-muted;
+    word-break: break-all;
+    text-align: center;
+}
+
+.imagePreview {
+    max-width: 90%;
+    max-height: 80%;
+    object-fit: contain;
+    border: 1px solid $asto-border;
+    border-radius: $asto-control-radius;
+}
+
+.toast {
+    position: absolute;
+    left: 50%;
+    bottom: 0.9rem;
+    transform: translateX(-50%);
+    max-width: 85%;
+    padding: 0.45rem 0.9rem;
+    border-radius: $asto-control-radius;
+    font-size: 0.78rem;
+    box-shadow: $asto-shadow-float;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    z-index: 5;
+}
+
+.toast_ok {
+    background: $asto-success;
+    color: #fff;
+}
+
+.toast_err {
+    background: $asto-danger;
+    color: #fff;
+}
+
+.bottomBar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    flex: 0 0 auto;
+    padding: 0.4rem 0.75rem;
+    border-top: 1px solid $asto-border;
+    background: $asto-surface-subtle;
+}
+
+.bottomLeft {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.bottomButton {
+    height: 1.9rem;
+    padding: 0 0.85rem;
+    border: 1px solid $asto-border-strong;
+    border-radius: $asto-control-radius;
+    background: $asto-surface;
+    color: $asto-text;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.bottomButton:hover:not(:disabled) {
+    background: $asto-hover;
+}
+
+.bottomButton:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.primaryButton {
+    background: $asto-accent-ui;
+    border-color: $asto-accent-ui;
+    color: #fff;
+}
+
+.primaryButton:hover:not(:disabled) {
+    background: $asto-accent-ui-hover;
+    border-color: $asto-accent-ui-hover;
+}
+
+.settingsWrap {
+    position: relative;
+}
+
+.settingsButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border: 1px solid $asto-border-strong;
+    border-radius: $asto-control-radius;
+    background: $asto-surface;
+    color: $asto-text;
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+.popover,
+.settingsPopover {
+    position: absolute;
+    z-index: 20;
+    min-width: 13rem;
+    padding: 0.6rem;
+    background: $asto-surface;
+    border: 1px solid $asto-border-strong;
+    border-radius: $asto-control-radius;
+    box-shadow: $asto-shadow-menu;
+    color: $asto-text;
+}
+
+.popover {
+    top: 2.6rem;
+    left: 0.55rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.settingsPopover {
+    right: 0;
+    bottom: 2.3rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.popoverTitle {
+    font-weight: 700;
+    font-size: 0.8rem;
+    color: $asto-text-muted;
+}
+
+.popoverInput {
+    height: 1.9rem;
+    padding: 0 0.5rem;
+    border: 1px solid $asto-border-strong;
+    border-radius: $asto-control-radius;
+    background: $asto-surface-subtle;
+    color: $asto-text;
+    font-family: inherit;
+    font-size: 0.78rem;
+}
+
+.popoverItem {
+    padding: 0.4rem 0.5rem;
+    border: 0;
+    border-radius: $asto-control-radius;
+    background: transparent;
+    color: $asto-text;
+    font-family: inherit;
+    font-size: 0.8rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.popoverItem:hover {
+    background: $asto-accent-soft;
+}
+
+.settingRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    font-size: 0.78rem;
+}
+
+.stepper {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.stepper button {
+    width: 1.4rem;
+    height: 1.4rem;
+    border: 1px solid $asto-border-strong;
+    border-radius: 0.25rem;
+    background: $asto-surface-subtle;
+    color: $asto-text;
+    cursor: pointer;
+}
+
+.settingHint {
+    max-width: 15rem;
+    padding-top: 0.35rem;
+    border-top: 1px solid $asto-border;
+    color: $asto-text-muted;
+    font-size: 0.72rem;
+    line-height: 1.45;
+}

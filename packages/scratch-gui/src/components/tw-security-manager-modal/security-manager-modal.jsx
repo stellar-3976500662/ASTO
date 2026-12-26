@@ -74,6 +74,17 @@ const SecurityManagerModalComponent = props => (
                     />
                 </button>
                 <button
+                    className={styles.allowAllButton}
+                    onClick={props.onAllowAll}
+                    disabled={!props.enableButtons}
+                >
+                    <FormattedMessage
+                        defaultMessage="同意全部"
+                        description="Button to allow all remaining permission prompts for this project"
+                        id="tw.securityManager.allowAll"
+                    />
+                </button>
+                <button
                     className={styles.allowButton}
                     onClick={props.onAllowed}
                     disabled={!props.enableButtons}
@@ -97,7 +108,8 @@ SecurityManagerModalComponent.propTypes = {
     // eslint-disable-next-line react/forbid-prop-types
     data: PropTypes.object.isRequired,
     onAllowed: PropTypes.func.isRequired,
-    onDenied: PropTypes.func.isRequired
+    onDenied: PropTypes.func.isRequired,
+    onAllowAll: PropTypes.func
 };
 
 // Prevent accidentally pressing buttons immediately when a prompt appears.

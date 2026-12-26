@@ -175,6 +175,10 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
 }
 
 .headerIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
     width: 24px;
     height: 24px;
     margin-right: 0.75rem;
@@ -373,6 +377,10 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
 }
 
 .buttonIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
     width: 16px;
     height: 16px;
     filter: var(--filter-icon-white);
@@ -566,6 +574,10 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
 }
 
 .kickIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
     width: 12px;
     height: 12px;
 }

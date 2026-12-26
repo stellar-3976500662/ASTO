@@ -18,7 +18,9 @@
     display: flex;
     flex-direction: column;
     background-color: $asto-surface;
-    border: 1px solid var(--ui-black-transparent);
+    /* ASTO: 深色主题下 --ui-black-transparent 是半透明白，圆角处会出现白色描边/填充，
+       改用主题感知的 $asto-border，保证圆角任何角度都不露白 */
+    border: 1px solid $asto-border;
     border-radius: $asto-radius-window;
     box-shadow: $asto-shadow-window;
     overflow: hidden;
@@ -39,8 +41,8 @@
     flex-direction: row;
     align-items: center;
     flex: 0 0 auto;
-    height: 2rem;
-    min-height: 2rem;
+    height: 32px;
+    min-height: 32px;
     padding: 0;
     box-sizing: border-box;
     position: relative;
@@ -99,7 +101,7 @@
     text-align: left;
     font-size: 0.75rem;
     font-weight: 400;
-    line-height: 2rem;
+    line-height: 32px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -169,4 +171,22 @@
     background-color: transparent;
     z-index: 10;
     touch-action: none;
+}
+
+/* 魔术卷轴收卷时的纸面翻卷光影，仅在动画期间挂载 */
+.scrollCurl {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 20;
+    border-radius: inherit;
+    opacity: 0;
+    background: linear-gradient(90deg,
+        rgba(0, 0, 0, 0.34) 0%,
+        rgba(255, 255, 255, 0.42) 3%,
+        transparent 12%,
+        transparent 88%,
+        rgba(255, 255, 255, 0.42) 97%,
+        rgba(0, 0, 0, 0.34) 100%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
 }

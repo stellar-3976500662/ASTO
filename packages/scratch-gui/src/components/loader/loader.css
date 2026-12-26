@@ -1,8 +1,9 @@
 @import "../../css/colors.css";
+@import "../../css/units.css";
 @import "../../css/z-index.css";
 @import "../../css/default-colors.css";
 
-/* ASTO: 加载作品界面——深色卡片 + 天蓝强调线，品牌 LOGO 与积木动画左右分栏 */
+/* ASTO: 加载作品界面 —— 白底留白、左侧品牌 LOGO、右侧标题进度、右下随机文案 */
 .background {
     position: absolute;
     top: 0;
@@ -10,241 +11,111 @@
     width: 100%;
     height: 100%;
     z-index: $z-index-loader;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    background-color: $menu-bar-background;
+    background-color: #ffffff;
+    color: #2b3b56;
     font-family: "Segoe UI", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
     text-align: left;
-    color: $text-primary;
 }
 
+/* ASTO: 加载页只覆盖菜单栏下方的内容区，层级低于菜单栏，
+   保证右上角最小化/最大化/关闭三个窗口控制按钮始终可见可点 */
 .fullscreen {
-    /* Break out of the layout using position: fixed to cover the whole screen */
     position: fixed;
-    /* Use the fullscreen stage z-index to allow covering full-screen mode */
-    z-index: $z-index-stage-wrapper-overlay;
-}
-
-.card {
-    width: 380px;
-    max-width: calc(100% - 2rem);
-    box-sizing: border-box;
-    background-color: $ui-secondary;
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    border-radius: 4px;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-    overflow: hidden;
-}
-
-.accent-bar {
-    height: 3px;
-    background-color: $looks-secondary;
+    top: $menu-bar-height;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: $z-index-loader;
 }
 
 .brand-logo {
+    position: absolute;
+    left: 8%;
+    top: 50%;
     display: block;
-    height: 1.5rem;
+    height: 5.2rem;
     width: auto;
-    color: inherit;
-    opacity: 0.9;
-    margin: 1.25rem 1.5rem 0;
-}
-
-.main {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 1.25rem;
-    padding: 0.75rem 1.5rem 1.5rem;
-}
-
-.block-animation {
-    width: 68px;
-    height: 88px;
-    flex: 0 0 auto;
-    margin: 0;
-}
-
-.block-animation img {
-    display: block;
-    position: relative;
-    height: 30%;
-    margin-top: -3px;
-}
-
-.top-block {
-    animation: top-slide-in 1.5s ease infinite;
-}
-
-.middle-block {
-    animation: middle-slide-in 1.5s ease infinite;
-}
-
-.bottom-block {
-    animation: bottom-slide-in 1.5s ease infinite;
-}
-
-[dir="rtl"] .top-block {
-    animation: top-slide-in-rtl 1.5s ease infinite;
-}
-
-[dir="rtl"] .middle-block {
-    animation: middle-slide-in-rtl 1.5s ease infinite;
-}
-
-[dir="rtl"] .bottom-block {
-    animation: bottom-slide-in-rtl 1.5s ease infinite;
-}
-
-@keyframes top-slide-in {
-  0% {
-    transform: translateY(50px);
-    opacity: 0;
-  }
-
-  33% {
-    transform: translateY(0px);
-    opacity: 1;
-  }
-}
-
-@keyframes middle-slide-in {
-  0% {
-    transform: translateY(50px);
-    opacity: 0;
-  }
-
-  33% {
-    transform: translateY(50px);
-    opacity: 0;
-  }
-
-  66% {
-    transform: translateY(0px);
-    opacity: 1;
-  }
-}
-
-@keyframes bottom-slide-in {
-  0% {
-    transform: translateY(50px);
-    opacity: 0;
-  }
-
-  66% {
-    transform: translateY(50px);
-    opacity: 0;
-  }
-
-  100% {
-    transform: translateY(0px);
-    opacity: 1;
-  }
-}
-
-@keyframes top-slide-in-rtl {
-  0% {
-    transform: translateY(50px) scaleX(-1);
-    opacity: 0;
-  }
-
-  33% {
-    transform: translateY(0px) scaleX(-1);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(0px) scaleX(-1);
-    opacity: 1;
-  }
-}
-
-@keyframes middle-slide-in-rtl {
-  0% {
-    transform: translateY(50px) scaleX(-1);
-    opacity: 0;
-  }
-
-  33% {
-    transform: translateY(50px) scaleX(-1);
-    opacity: 0;
-  }
-
-  66% {
-    transform: translateY(0px) scaleX(-1);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(0px) scaleX(-1);
-    opacity: 1;
-  }
-}
-
-@keyframes bottom-slide-in-rtl {
-  0% {
-    transform: translateY(50px) scaleX(-1);
-    opacity: 0;
-  }
-
-  66% {
-    transform: translateY(50px) scaleX(-1);
-    opacity: 0;
-  }
-
-  100% {
-    transform: translateY(0px) scaleX(-1);
-    opacity: 1;
-  }
+    color: #1f2633;
+    transform: translateY(-50%);
+    animation: asto-blur-in-left 760ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .info {
-    flex: 1 1 auto;
-    min-width: 0;
+    position: absolute;
+    left: 58%;
+    top: 50%;
+    width: 380px;
+    transform: translateY(-50%);
+    animation: asto-blur-in-right 760ms cubic-bezier(0.16, 1, 0.3, 1) 90ms both;
 }
 
 .title {
-    font-size: 1.2rem;
-    font-weight: 800;
-    line-height: 1.3;
-    margin: 0 0 0.35rem;
+    font-size: 1.7rem;
+    font-weight: 700;
+    line-height: 1.4;
+    color: #344867;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .message {
-    font-size: 0.75rem;
+    margin-top: 0.45rem;
+    font-size: 1.05rem;
     font-weight: 400;
-    line-height: 1.4;
-    opacity: 0.68;
-    min-height: 1.1rem;
-    margin: 0 0 0.65rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.5;
+    color: #8993a6;
 }
 
 .bar-outer {
-    width: 100%;
-    height: 6px;
+    margin-top: 0.7rem;
+    height: 5px;
     border-radius: 3px;
-    background-color: $ui-tertiary;
+    background-color: #e3ebf7;
     overflow: hidden;
-    position: relative;
 }
 
 .bar-inner {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 0;
     height: 100%;
-    background-color: $looks-secondary;
+    width: 0;
+    border-radius: 2px;
+    background-color: var(--asto-accent, #29b6f6);
+    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ASTO: 右下随机文案右边缘与加载信息区（标题/状态/进度条）右边缘严格对齐 */
+.quote {
+    position: absolute;
+    right: calc(42% - 380px);
+    bottom: 4%;
+    font-size: 1.8rem;
+    font-weight: 500;
+    color: #2b3b56;
+    white-space: nowrap;
+    animation: asto-blur-in-up 680ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}
+
+@media (max-width: 900px) {
+    .brand-logo {
+        left: 6%;
+        top: 18%;
+        height: 4rem;
+    }
+    .info {
+        left: 6%;
+        top: 50%;
+        width: calc(88% - 2rem);
+    }
+    .quote {
+        right: calc(6% + 2rem);
+        font-size: 1.3rem;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .top-block,
-    .middle-block,
-    .bottom-block {
+    .brand-logo,
+    .info,
+    .quote {
         animation: none;
-        opacity: 1;
-        transform: none;
     }
 }

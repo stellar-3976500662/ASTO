@@ -527,6 +527,9 @@ Blockly.Connection.connectReciprocally_ = function(first, second) {
   goog.asserts.assert(first && second, 'Cannot connect null connections.');
   first.targetConnection = second;
   second.targetConnection = first;
+  if (Blockly.BlockSvg && Blockly.BlockSvg.invalidateGeomCache) {
+    Blockly.BlockSvg.invalidateGeomCache();
+  }
 };
 
 /**
@@ -576,6 +579,9 @@ Blockly.Connection.prototype.disconnect = function() {
   }
   this.disconnectInternal_(parentBlock, childBlock);
   parentConnection.respawnShadow_();
+  if (Blockly.BlockSvg && Blockly.BlockSvg.invalidateGeomCache) {
+    Blockly.BlockSvg.invalidateGeomCache();
+  }
 };
 
 /**

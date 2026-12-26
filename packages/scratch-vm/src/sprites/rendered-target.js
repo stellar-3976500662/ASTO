@@ -1,7 +1,6 @@
 const MathUtil = require('../util/math-util');
 const StringUtil = require('../util/string-util');
 const Cast = require('../util/cast');
-const Clone = require('../util/clone');
 const Target = require('../engine/target');
 const StageLayering = require('../engine/stage-layering');
 
@@ -674,8 +673,11 @@ class RenderedTarget extends Target {
             this.renderer.updateDrawableSkinId(this.drawableID, costume.skinId);
 
             for (const effectName in this.effects) {
-                if (!Object.prototype.hasOwnProperty.call(this.effects, effectName)) continue;
-                this.renderer.updateDrawableEffect(this.drawableID, effectName, this.effects[effectName]);
+                // ASTO: new drawables already start at 0 for every effect; skip
+                // redundant renderer calls when spawning many clones.
+                const effectValue = this.effects[effectName];
+                if (effectValue === 0) continue;
+                this.renderer.updateDrawableEffect(this.drawableID, effectName, effectValue);
             }
 
             if (this.visible) {
@@ -959,9 +961,11 @@ class RenderedTarget extends Target {
         newClone.size = this.size;
         newClone.currentCostume = this.currentCostume;
         newClone.rotationStyle = this.rotationStyle;
-        newClone.effects = Clone.simple(this.effects);
+        // ASTO: both maps hold flat primitive values; shallow copy avoids two
+        // JSON.stringify/parse round-trips per clone.
+        newClone.effects = Object.assign({}, this.effects);
         newClone.variables = this.duplicateVariables();
-        newClone._edgeActivatedHatValues = Clone.simple(this._edgeActivatedHatValues);
+        newClone._edgeActivatedHatValues = Object.assign({}, this._edgeActivatedHatValues);
         newClone.initDrawable(StageLayering.SPRITE_LAYER);
         newClone.updateAllDrawableProperties();
         return newClone;

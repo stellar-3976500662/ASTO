@@ -966,14 +966,14 @@ const runAddon = addonId => {
     runner.run();
 };
 
-SettingsStore.addEventListener('addon-changed', e => {
+// ASTO: 所有插件一律热生效：启用立即加载，禁用立即隐藏样式并派发 disabled，
+// 设置变更即时重算 CSS 变量与条件样式，全程不重载编辑器。
+const applyAddonChange = e => {
     const addonId = e.detail.addonId;
     const runner = AddonRunner.instances.find(i => i.id === addonId);
-    if (runner) {
-        runner.settingsChanged();
-    }
     if (e.detail.dynamicEnable) {
         if (runner) {
+            runner.settingsChanged();
             runner.dynamicEnable();
         } else {
             runAddon(addonId);
@@ -982,7 +982,27 @@ SettingsStore.addEventListener('addon-changed', e => {
         if (runner) {
             runner.dynamicDisable();
         }
+    } else if (SettingsStore.getAddonEnabled(addonId)) {
+        if (runner) {
+            runner.settingsChanged();
+        } else {
+            runAddon(addonId);
+        }
     }
+    conditionalStyles.updateAll();
+};
+SettingsStore.addEventListener('addon-changed', applyAddonChange);
+
+window.addEventListener('asto:addons-hot-refresh', () => {
+    for (const runner of AddonRunner.instances) {
+        runner.settingsChanged();
+        if (SettingsStore.getAddonEnabled(runner.id)) {
+            runner.dynamicEnable();
+        } else {
+            runner.dynamicDisable();
+        }
+    }
+    conditionalStyles.updateAll();
 });
 
 for (const id of Object.keys(addons)) {

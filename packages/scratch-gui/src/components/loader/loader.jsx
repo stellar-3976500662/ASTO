@@ -7,9 +7,6 @@ import bindAll from 'lodash.bindall';
 import styles from './loader.css';
 import AstoLogo from '../menu-bar/asto-logo.jsx';
 import {getIsLoadingWithId} from '../../reducers/project-state';
-import topBlock from './top-block.svg';
-import middleBlock from './middle-block.svg';
-import bottomBlock from './bottom-block.svg';
 
 const mainMessages = {
     'gui.loader.headline': (
@@ -46,6 +43,14 @@ const messages = defineMessages({
     }
 });
 
+const QUOTES = [
+    '每一块积木，都是一次小小的冒险。',
+    '让想象力在星空中慢慢亮起来。',
+    '正在把你的创意装进作品里……',
+    '好作品值得多等一瞬间。',
+    '灵感正在穿过画布，马上就到。'
+];
+
 // Because progress events are fired so often during the very performance-critical loading
 // process and React updates are very slow, we bypass React for updating the progress bar.
 
@@ -55,12 +60,18 @@ class LoaderComponent extends React.Component {
         bindAll(this, [
             'handleAssetProgress',
             'handleProjectLoaded',
+            'applyProgress',
             'barInnerRef',
             'messageRef'
         ]);
         this.barInnerEl = null;
         this.messageEl = null;
         this.ignoreProgress = false;
+        this.quote = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+        this._lastFinished = -1;
+        this._lastTotal = -1;
+        this._pendingProgress = null;
+        this._progressRaf = 0;
     }
     componentDidMount () {
         this.handleAssetProgress(
@@ -71,6 +82,10 @@ class LoaderComponent extends React.Component {
         this.props.vm.runtime.on('PROJECT_LOADED', this.handleProjectLoaded);
     }
     componentWillUnmount () {
+        if (this._progressRaf && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(this._progressRaf);
+        }
+        this._progressRaf = 0;
         this.props.vm.off('ASSET_PROGRESS', this.handleAssetProgress);
         this.props.vm.runtime.off('PROJECT_LOADED', this.handleProjectLoaded);
     }
@@ -78,17 +93,41 @@ class LoaderComponent extends React.Component {
         if (this.ignoreProgress || !this.barInnerEl || !this.messageEl) {
             return;
         }
-
-        if (total === 0) {
+        // Skip duplicate notifications and coalesce bursts into one DOM update per frame.
+        if (finished === this._lastFinished && total === this._lastTotal) {
+            return;
+        }
+        this._lastFinished = finished;
+        this._lastTotal = total;
+        this._pendingProgress = {finished, total};
+        if (typeof requestAnimationFrame !== 'function') {
+            this.applyProgress();
+            return;
+        }
+        if (this._progressRaf) {
+            return;
+        }
+        this._progressRaf = requestAnimationFrame(() => {
+            this._progressRaf = 0;
+            this.applyProgress();
+        });
+    }
+    applyProgress () {
+        const pending = this._pendingProgress;
+        this._pendingProgress = null;
+        if (!pending || this.ignoreProgress || !this.barInnerEl || !this.messageEl) {
+            return;
+        }
+        if (pending.total === 0) {
             // Started loading a new project.
             this.barInnerEl.style.width = '0';
             this.messageEl.textContent = this.props.intl.formatMessage(messages.projectData);
         } else {
-            this.barInnerEl.style.width = `${finished / total * 100}%`;
+            this.barInnerEl.style.width = `${pending.finished / pending.total * 100}%`;
             const message = this.props.isRemote ? messages.downloadingAssets : messages.loadingAssets;
             this.messageEl.textContent = this.props.intl.formatMessage(message, {
-                complete: finished,
-                total
+                complete: pending.finished,
+                total: pending.total
             });
         }
     }
@@ -107,50 +146,32 @@ class LoaderComponent extends React.Component {
         this.messageEl = message;
     }
     render () {
+        const title = this.props.projectTitle || '作品';
         return (
             <div
                 className={classNames(styles.background, {
                     [styles.fullscreen]: this.props.isFullScreen
                 })}
             >
-                <div className={styles.card}>
-                    <div className={styles.accentBar} />
-                    <AstoLogo className={styles.brandLogo} />
-                    <div className={styles.main}>
-                        <div className={styles.blockAnimation}>
-                            <img
-                                className={styles.topBlock}
-                                src={topBlock}
-                                draggable={false}
-                            />
-                            <img
-                                className={styles.middleBlock}
-                                src={middleBlock}
-                                draggable={false}
-                            />
-                            <img
-                                className={styles.bottomBlock}
-                                src={bottomBlock}
-                                draggable={false}
-                            />
-                        </div>
-                        <div className={styles.info}>
-                            <div className={styles.title}>
-                                {mainMessages[this.props.messageId]}
-                            </div>
-                            <div
-                                className={styles.message}
-                                ref={this.messageRef}
-                            />
-                            <div className={styles.barOuter}>
-                                <div
-                                    className={styles.barInner}
-                                    ref={this.barInnerRef}
-                                />
-                            </div>
-                        </div>
+                <AstoLogo className={styles.brandLogo} />
+                <div className={styles.info}>
+                    <div className={styles.title}>
+                        载入作品：“{title}”
+                    </div>
+                    <div
+                        className={styles.message}
+                        ref={this.messageRef}
+                    >
+                        {mainMessages[this.props.messageId]}
+                    </div>
+                    <div className={styles.barOuter}>
+                        <div
+                            className={styles.barInner}
+                            ref={this.barInnerRef}
+                        />
                     </div>
                 </div>
+                <div className={styles.quote}>{this.quote}</div>
             </div>
         );
     }
@@ -161,6 +182,7 @@ LoaderComponent.propTypes = {
     isFullScreen: PropTypes.bool,
     isRemote: PropTypes.bool,
     messageId: PropTypes.string,
+    projectTitle: PropTypes.string,
     vm: PropTypes.shape({
         on: PropTypes.func,
         off: PropTypes.func,
@@ -180,6 +202,7 @@ LoaderComponent.defaultProps = {
 
 const mapStateToProps = state => ({
     isRemote: getIsLoadingWithId(state.scratchGui.projectState.loadingState),
+    projectTitle: state.scratchGui.projectTitle,
     vm: state.scratchGui.vm
 });
 

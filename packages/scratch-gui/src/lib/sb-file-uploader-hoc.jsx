@@ -7,6 +7,7 @@ import log from '../lib/log';
 import sharedMessages from './shared-messages';
 import {setFileHandle, setProjectError} from '../reducers/tw';
 import {getShowOpenFilePicker} from './tw-file-system-access';
+import {pushRecentProject} from './asto-window-registry';
 
 import {
     LoadingState,
@@ -275,6 +276,8 @@ const SBFileUploaderHOC = function (WrappedComponent) {
             if (this.fileReader) {
                 const data = this.fileReader.result;
                 const filename = this.fileToUpload && this.fileToUpload.name;
+                // ASTO: 记录最近加载的作品文件，供 DOCK 一键重新加载
+                pushRecentProject({name: filename, data});
                 let loadingSuccess = false;
                 // Loading can block the main thread for a long time, or could be extremely quick.
                 // So we want to make sure we show the loading screen at least briefly.

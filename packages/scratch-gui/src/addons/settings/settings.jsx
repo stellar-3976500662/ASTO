@@ -69,10 +69,12 @@ const postThrottledSettingsChange = store => {
         clearTimeout(_throttleTimeout);
     }
     _throttleTimeout = setTimeout(() => {
-        Channels.changeChannel.postMessage({
-            version: upstreamMeta.commit,
-            store
-        });
+        if (Channels.changeChannel) {
+            Channels.changeChannel.postMessage({
+                version: upstreamMeta.commit,
+                store
+            });
+        }
     }, 100);
 };
 
@@ -962,28 +964,24 @@ class AddonSettingsComponent extends React.Component {
     }
     handleSettingStoreChanged (e) {
         const {addonId, settingId, value} = e.detail;
-        // If channels are unavailable, every change requires reload.
-        const reloadRequired = e.detail.reloadRequired || !Channels.changeChannel;
-        this.setState(state => {
-            const newState = {
-                [addonId]: {
-                    ...state[addonId],
-                    [settingId]: value,
-                    dirty: true
-                }
-            };
-            if (reloadRequired) {
-                newState.dirty = true;
+        // ASTO: 所有插件与设置项都是热生效，不再出现“需要重新加载”的脏标记。
+        this.setState(state => ({
+            [addonId]: {
+                ...state[addonId],
+                [settingId]: value,
+                dirty: false
             }
-            return newState;
-        });
-        if (!reloadRequired) {
-            postThrottledSettingsChange(SettingsStore.store);
-        }
+        }));
+        postThrottledSettingsChange(SettingsStore.store);
     }
     handleReloadNow () {
-        // Value posted does not matter
-        Channels.reloadChannel.postMessage(0);
+        // ASTO: 手动刷新也走热更新通道，绝不整页重载。
+        if (Channels.changeChannel) {
+            Channels.changeChannel.postMessage({
+                version: upstreamMeta.commit,
+                store: SettingsStore.store
+            });
+        }
         this.setState({
             dirty: false
         });

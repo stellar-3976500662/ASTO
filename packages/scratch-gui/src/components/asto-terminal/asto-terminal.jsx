@@ -14,6 +14,11 @@ import {GUI_DARK, GUI_LIGHT} from '../../lib/themes';
 import {persistTheme} from '../../lib/themes/themePersistance';
 import {setTheme} from '../../reducers/theme';
 import {setCustomStageSize} from '../../reducers/custom-stage-size';
+import {
+    getWindows, closeAllWindows, minimizeAllWindows, maximizeAllWindows,
+    restoreAllWindows, findLaunchable, openWindowById, openAllWindows,
+    OPENABLE_WINDOWS
+} from '../../lib/asto-window-registry';
 import styles from './asto-terminal.css';
 
 /** 与 Bilup 终端一致：从主题 CSS 变量解析颜色，并用 canvas 校验合法性 */
@@ -42,7 +47,7 @@ const HELP_LINES = [
     'ASTO 终端命令：',
     '  help                     显示本帮助',
     '  clear / cls              清空终端',
-    '  status                   查看编辑器状态',
+    '  status / detect / 检测    查看编辑器状态（线程、克隆、帧率等）',
     '  run / start              运行项目（绿旗）',
     '  stop                     停止全部脚本',
     '  theme <颜色名|ID>        切换主题色，如 theme 天蓝 / theme asto-red',
@@ -52,8 +57,18 @@ const HELP_LINES = [
     '  targets                  列出舞台与角色',
     '  bsod / bluescreen / 蓝屏  进入报错界面',
     '  vm <表达式>              求值 JS 表达式，如 vm vm.runtime.targets.length',
+    '  windows / 窗口            列出当前打开的弹窗与数量',
+    '  open                     一键打开编辑器中全部弹窗',
+    '  open all / 打开全部       一键打开编辑器中全部弹窗',
+    '  open <名称>              打开指定弹窗，如 open 打包器 / open 终端',
+    '  close all / 关闭全部      关闭全部弹窗',
+    '  close <名称>             关闭指定弹窗',
+    '  max all / 最大化全部      最大化全部弹窗（可写 max <名称>）',
+    '  min all / 最小化全部      最小化全部弹窗（可写 min <名称>）',
+    '  restore all / 还原全部    还原全部最小化弹窗',
     '  reload                   重载编辑器',
-    '  close / exit             关闭终端'
+    '  close / exit             关闭终端（close all 关闭全部弹窗）',
+    '  可打开弹窗: ' + OPENABLE_WINDOWS.map(e => e.title).join('、')
 ];
 
 /**
@@ -73,6 +88,7 @@ class AstoTerminal extends React.Component {
             'write',
             'redrawLine',
             'runCommand',
+            'matchOpenWindow',
             'exec'
         ]);
         this.state = {open: false, crash: false};
@@ -269,10 +285,32 @@ class AstoTerminal extends React.Component {
         this.prompt();
     }
 
+    /** 按名称/别名匹配已打开的弹窗，支持中文与英文 */
+    matchOpenWindow (query) {
+        const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, '');
+        const q = norm(query);
+        if (!q) return null;
+        const entry = findLaunchable(q);
+        const keys = entry ? [entry.title, entry.id, ...entry.aliases] : [q];
+        return getWindows().find(w => keys.some(k => {
+            const n = norm(k);
+            return n && (norm(w.title).indexOf(n) !== -1 || norm(w.key).indexOf(n) !== -1);
+        })) || null;
+    }
+
     exec (raw) {
         const parts = raw.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) || [];
         const cmd = (parts[0] || '').toLowerCase();
         const args = parts.slice(1).map(s => s.replace(/^["']|["']$/g, ''));
+        const argText = args.join(' ').trim();
+        const wantAll = /^(all|全部|所有|every)$/i.test(argText);
+        const forceAll = [
+            'openall', '打开全部', '一键打开全部', '打开所有', '全部打开',
+            'closeall', '关闭全部', '全部关闭',
+            'maxall', '最大化全部', '全部最大化',
+            'minall', '最小化全部', '全部最小化',
+            'restoreall', '还原全部', '全部还原'
+        ].indexOf(cmd) !== -1;
         const {vm, theme, onChangeTheme, onSetCustomStageSize} = this.props;
 
         switch (cmd) {
@@ -286,15 +324,25 @@ class AstoTerminal extends React.Component {
         case 'cls':
             this.term.clear();
             break;
-        case 'status': {
+        case 'status':
+        case 'detect':
+        case '检测': {
             const accent = ASTO_COLORS.find(c => c.id === theme.accent);
+            const runtime = vm && vm.runtime;
+            const threads = runtime && runtime.threads ? runtime.threads : [];
+            const activeThreads = threads.filter(t => !t.updateMonitor && t.status !== 4);
+            const frameLoop = runtime && runtime.frameLoop;
             this.write([
                 '主题色: ' + (accent ? accent.name + ' (' + accent.id + ')' : theme.accent),
                 '界面模式: ' + (theme.gui === GUI_DARK ? '深色' : '浅色'),
                 '舞台尺寸: ' + this.props.customStageSize.width + ' × ' + this.props.customStageSize.height,
-                '角色数量: ' + (vm && vm.runtime && vm.runtime.targets ? vm.runtime.targets.length : 0),
-                '运行状态: ' + (vm && vm.runtime && vm.runtime.threadManager &&
-                    vm.runtime.threadManager.threads.length ? '运行中' : '已停止')
+                '目标数量: ' + (runtime && runtime.targets ? runtime.targets.length : 0),
+                '克隆体数: ' + (runtime && runtime._cloneCounter || 0),
+                '活动线程: ' + activeThreads.length + ' / ' + threads.length,
+                '帧率设定: ' + (frameLoop && frameLoop.framerate || 60) + ' FPS',
+                '帧循环: ' + (frameLoop && frameLoop.running ? '运行中' : '已停止'),
+                '编译器: ' + (runtime && runtime.compilerOptions && runtime.compilerOptions.enabled ? '启用' : '未启用'),
+                '运行状态: ' + (activeThreads.length ? '运行中' : '空闲')
             ].join('\n'));
             break;
         }
@@ -375,6 +423,123 @@ class AstoTerminal extends React.Component {
         case '蓝屏':
             this.write('正在进入报错界面…', '33');
             this.showCrash();
+            break;
+        case 'windows':
+        case 'wins':
+        case '窗口':
+        case '弹窗': {
+            const list = getWindows();
+            if (!list.length) {
+                this.write('当前没有打开的弹窗，输入 open 一键打开全部', '33');
+            } else {
+                this.write([
+                    '当前打开的弹窗（' + list.length + '）：',
+                    ...list.map(w => '  ' + (w.minimized ? '[最小化] ' : '[打开] ') + w.title)
+                ].join('\n'));
+            }
+            break;
+        }
+        case 'open':
+        case '打开':
+        case 'openall':
+        case '打开全部':
+        case '一键打开全部':
+        case '打开所有':
+        case '全部打开':
+            if (forceAll || !argText || wantAll) {
+                const total = openAllWindows();
+                this.write('正在一键打开编辑器中全部 ' + total + ' 个弹窗…', '32');
+            } else {
+                const entry = findLaunchable(argText);
+                if (!entry) {
+                    this.write('未知弹窗 "' + argText + '"，输入 windows 查看全部可打开弹窗', '31');
+                    break;
+                }
+                openWindowById(entry.id);
+                this.write('已打开 ' + entry.title, '32');
+            }
+            break;
+        case 'close':
+        case '关闭':
+        case 'closeall':
+        case '关闭全部':
+        case '全部关闭':
+            if (forceAll || wantAll) {
+                const total = closeAllWindows();
+                this.write('已关闭全部 ' + total + ' 个弹窗', '32');
+            } else if (argText) {
+                const w = this.matchOpenWindow(argText);
+                if (!w) {
+                    this.write('未找到已打开的弹窗 "' + argText + '"', '31');
+                    break;
+                }
+                if (w.onClose) w.onClose();
+                this.write('已关闭 ' + w.title, '32');
+            } else {
+                this.handleClose();
+            }
+            break;
+        case 'max':
+        case 'maximize':
+        case '最大化':
+        case 'maxall':
+        case '最大化全部':
+        case '全部最大化':
+            if (forceAll || !argText || wantAll) {
+                const total = maximizeAllWindows();
+                this.write('已最大化 ' + total + ' 个弹窗', '32');
+            } else {
+                const w = this.matchOpenWindow(argText);
+                if (!w) {
+                    this.write('未找到已打开的弹窗 "' + argText + '"', '31');
+                    break;
+                }
+                const id = w.id;
+                if (w.minimized && w.onRestore) w.onRestore();
+                setTimeout(() => {
+                    const live = getWindows().find(item => item.id === id);
+                    if (live && live.onMaximize) live.onMaximize();
+                }, w.minimized ? 520 : 0);
+                this.write('已最大化 ' + w.title, '32');
+            }
+            break;
+        case 'min':
+        case 'minimize':
+        case '最小化':
+        case 'minall':
+        case '最小化全部':
+        case '全部最小化':
+            if (forceAll || !argText || wantAll) {
+                const total = minimizeAllWindows();
+                this.write('已最小化 ' + total + ' 个弹窗', '32');
+            } else {
+                const w = this.matchOpenWindow(argText);
+                if (!w) {
+                    this.write('未找到已打开的弹窗 "' + argText + '"', '31');
+                    break;
+                }
+                if (w.onMinimize) w.onMinimize();
+                this.write('已最小化 ' + w.title, '32');
+            }
+            break;
+        case 'restore':
+        case '还原':
+        case '恢复':
+        case 'restoreall':
+        case '还原全部':
+        case '全部还原':
+            if (forceAll || !argText || wantAll) {
+                const total = restoreAllWindows();
+                this.write('已还原 ' + total + ' 个弹窗', '32');
+            } else {
+                const w = this.matchOpenWindow(argText);
+                if (!w) {
+                    this.write('未找到已打开的弹窗 "' + argText + '"', '31');
+                    break;
+                }
+                if (w.onRestore) w.onRestore();
+                this.write('已还原 ' + w.title, '32');
+            }
             break;
         case 'reload':
             this.write('正在重载编辑器…', '36');

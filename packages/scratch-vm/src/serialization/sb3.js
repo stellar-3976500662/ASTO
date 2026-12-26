@@ -756,8 +756,8 @@ const serialize = function (runtime, targetId, {allowOptimization = true} = {}) 
         meta.origin = runtime.origin;
     }
 
-    // Attach full user agent string to metadata if available
-    meta.agent = '';
+    // ASTO: 标记作品由 ASTO 编辑器保存，其它编辑器读取时显示 ASTO 而非 TurboWarp
+    meta.agent = runtime.platform && runtime.platform.name ? runtime.platform.name : 'ASTO 编辑器';
     // TW: Never include full user agent to slightly improve user privacy
     // if (typeof navigator !== 'undefined') meta.agent = navigator.userAgent;
 
@@ -1030,6 +1030,54 @@ const deserializeBlocks = function (blocks) {
 
 
 /**
+ * Start at most `limit` asset tasks at once, returning all promises immediately.
+ * Keeps the synchronous shape expected by callers while preventing hundreds of
+ * simultaneous JSZip inflates / image decodes from starving the main thread.
+ */
+const ASSET_LOAD_CONCURRENCY = 12;
+
+const throttledMap = function (items, limit, startTask) {
+    const results = new Array(items.length);
+    let next = 0;
+    let active = 0;
+    const pump = () => {
+        while (active < limit && next < items.length) {
+            const index = next++;
+            active++;
+            let promise;
+            try {
+                promise = Promise.resolve(startTask(items[index]));
+            } catch (e) {
+                promise = Promise.reject(e);
+            }
+            results[index] = promise.then(
+                value => {
+                    active--;
+                    pump();
+                    return value;
+                },
+                error => {
+                    active--;
+                    pump();
+                    throw error;
+                }
+            );
+        }
+    };
+    pump();
+    return results;
+};
+
+// 让浏览器先完成一次绘制再继续下一批，避免加载页与主线程被大作品占满
+const yieldToUI = () => new Promise(resolve => {
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => setTimeout(resolve, 0));
+    } else {
+        setTimeout(resolve, 0);
+    }
+});
+
+/**
  * Parse the assets of a single "Scratch object" and load them. This
  * preprocesses objects to support loading the data for those assets over a
  * network while the objects are further processed into Blocks, Sprites, and a
@@ -1055,7 +1103,7 @@ const parseScratchAssets = function (object, runtime, zip) {
     };
 
     // Costumes from JSON.
-    assets.costumePromises = (object.costumes || []).map(costumeSource => {
+    assets.costumePromises = throttledMap(object.costumes || [], ASSET_LOAD_CONCURRENCY, costumeSource => {
         // @todo: Make sure all the relevant metadata is being pulled out.
         const costume = {
             // costumeSource only has an asset if an image is being uploaded as
@@ -1087,7 +1135,7 @@ const parseScratchAssets = function (object, runtime, zip) {
         // process has been completed
     });
     // Sounds from JSON
-    assets.soundPromises = (object.sounds || []).map(soundSource => {
+    assets.soundPromises = throttledMap(object.sounds || [], ASSET_LOAD_CONCURRENCY, soundSource => {
         const sound = {
             assetId: soundSource.assetId,
             format: soundSource.format,
@@ -1495,7 +1543,8 @@ const checkPlatformCompatibility = (json, runtime) => {
     }
 
     const projectPlatform = json.meta.platform.name;
-    if (projectPlatform === runtime.platform.name) {
+    // ASTO: TurboWarp 作品与 ASTO 完全兼容，不再弹“未知平台”警告
+    if (projectPlatform === runtime.platform.name || projectPlatform === 'TurboWarp') {
         return;
     }
 
@@ -1566,13 +1615,29 @@ const deserialize = async function (json, runtime, zip, isSingleSprite) {
 
     let layerOrder;
 
-    return fontPromise.then(() => targetObjects.map(target => parseScratchAssets(target, runtime, zip)))
-        // Force this promise to wait for the next loop in the js tick. Let
-        // storage have some time to send off asset requests.
-        .then(assets => Promise.resolve(assets))
-        .then(assets => Promise.all(targetObjects
-            .map((target, index) =>
-                parseScratchObject(target, runtime, extensions, zip, assets[index]))))
+    // Process large projects in small batches, yielding between batches so the
+    // loading screen and renderer stay responsive instead of freezing the tab.
+    const TARGET_BATCH_SIZE = targetObjects.length > 24 ? 1 : 2;
+
+    return fontPromise.then(async () => {
+        // Schedule all asset loads up front (concurrency is capped by throttledMap)
+        // so asset decoding overlaps with block/sprite parsing below.
+        const assets = targetObjects.map(target => parseScratchAssets(target, runtime, zip));
+        const targets = new Array(targetObjects.length);
+        for (let i = 0; i < targetObjects.length; i += TARGET_BATCH_SIZE) {
+            const end = Math.min(i + TARGET_BATCH_SIZE, targetObjects.length);
+            const batch = [];
+            for (let j = i; j < end; j++) {
+                batch.push(parseScratchObject(targetObjects[j], runtime, extensions, zip, assets[j]));
+            }
+            const parsed = await Promise.all(batch);
+            for (let j = i; j < end; j++) {
+                targets[j] = parsed[j - i];
+            }
+            if (end < targetObjects.length) await yieldToUI();
+        }
+        return targets;
+    })
         .then(targets => {
             // Re-sort targets back into original sprite-pane ordering.
             const reordered = targets

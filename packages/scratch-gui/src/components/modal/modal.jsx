@@ -38,7 +38,6 @@ const ModalComponent = props => {
     return (
         <AstoWindow
             title={props.contentLabel}
-            icon={props.headerImage ? <img src={props.headerImage} draggable={false} /> : null}
             headerLeft={headerLeft}
             onRequestClose={props.onRequestClose}
             initialWidth={props.windowWidth}

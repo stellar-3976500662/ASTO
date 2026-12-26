@@ -101,9 +101,9 @@ const base = {
             }
         },
         {
-            // @xterm/xterm 的样式由 xterm 自身的 DOM 类名驱动，不能经过 CSS Modules 哈希
+            // @xterm/xterm 与 ASTO 全域动效层不经过 CSS Modules 哈希
             test: /\.css$/,
-            include: /node_modules[\\/]@xterm[\\/]/,
+            include: /node_modules[\\/]@xterm[\\/]|src[\\/]css[\\/]asto-motion\.css$/,
             use: [{
                 loader: 'style-loader'
             }, {
@@ -128,7 +128,7 @@ const base = {
         },
         {
             test: /\.css$/,
-            exclude: /node_modules[\\/]@xterm[\\/]/,
+            exclude: /node_modules[\\/]@xterm[\\/]|src[\\/]css[\\/]asto-motion\.css$/,
             use: [{
                 loader: 'style-loader'
             }, {

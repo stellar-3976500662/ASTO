@@ -4,6 +4,7 @@ import React from 'react';
 
 import styles from './menu.css';
 import WindowGlyph from '../../lib/asto-glyph.jsx';
+import {setLaunchOrigin} from '../../lib/asto-window-registry';
 
 const MenuComponent = ({
     className = '',
@@ -66,27 +67,35 @@ const MenuItem = ({
     expanded = false,
     icon,
     onClick
-}) => (
-    <li
-        className={classNames(
-            styles.menuItem,
-            styles.hoverable,
-            className,
-            {
-                [styles.expanded]: expanded,
-                [styles.withIcon]: !!icon
-            }
-        )}
-        onClick={onClick}
-    >
+}) => {
+    // ASTO: 记录被点选项的位置，新弹窗从该处飞出
+    const handleClick = e => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        setLaunchOrigin({x: rect.left + 26, y: rect.top + rect.height / 2});
+        if (onClick) onClick(e);
+    };
+    return (
+        <li
+            className={classNames(
+                styles.menuItem,
+                styles.hoverable,
+                className,
+                {
+                    [styles.expanded]: expanded,
+                    [styles.withIcon]: !!icon
+                }
+            )}
+            onClick={handleClick}
+        >
         {icon ? (
             <span className={styles.menuItemContent}>
-                <WindowGlyph kind={icon} size={14} strokeWidth={1.3} />
+                <WindowGlyph kind={icon} size={14} strokeWidth={2} />
                 <span className={styles.menuItemText}>{children}</span>
             </span>
         ) : children}
-    </li>
-);
+        </li>
+    );
+};
 
 MenuItem.propTypes = {
     children: PropTypes.node,

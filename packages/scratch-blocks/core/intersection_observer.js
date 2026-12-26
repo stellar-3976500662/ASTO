@@ -2,50 +2,44 @@ import Blockly from './blockly_namespace.js';
 
 Blockly.IntersectionObserver = function(workspace) {
   this.workspace = workspace;
-  this.observing = [];
+  // ASTO: Set replaces array indexOf/filter so adding thousands of top-level
+  // blocks during project load is O(1) each instead of O(N^2).
+  this.observing = new Set();
   this.intersectionCheckQueued = false;
   this.checkForIntersections = this.checkForIntersections.bind(this);
 };
 
 Blockly.IntersectionObserver.prototype.observe = function(block) {
-  var index = this.observing.indexOf(block);
-  if (index === -1) {
-    this.observing.push(block);
-  }
+  this.observing.add(block);
 };
 
 Blockly.IntersectionObserver.prototype.unobserve = function(block) {
-  var index = this.observing.indexOf(block);
-  if (index !== -1) {
-    this.observing = this.observing.filter(function(i) {
-      return i !== block;
-    });
-  }
+  this.observing.delete(block);
 };
 
 Blockly.IntersectionObserver.prototype.dispose = function() {
-  this.observing = [];
+  this.observing.clear();
   this.workspace = null;
 };
 
 Blockly.IntersectionObserver.prototype.queueIntersectionCheck = function() {
-  if (this.intersectionCheckQueued) {
+  if (this.intersectionCheckQueued || !this.observing.size) {
     return;
   }
   this.intersectionCheckQueued = true;
-  // Check for intersections on the next microtick
-  // Prefer to use the native method when available, otherwise fallback to a Promise-based polyfill
-  if (window.queueMicrotask) {
-    window.queueMicrotask(this.checkForIntersections);
+  // ASTO: coalesce scroll/zoom bursts into one rAF pass instead of running
+  // an O(N) scan on every microtask.
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(this.checkForIntersections);
   } else {
-    Promise.resolve().then(this.checkForIntersections);
+    setTimeout(this.checkForIntersections, 16);
   }
 };
 
 Blockly.IntersectionObserver.prototype.checkForIntersections = function() {
   this.intersectionCheckQueued = false;
 
-  if (!this.workspace) {
+  if (!this.workspace || !this.observing.size) {
     return;
   }
 
@@ -63,8 +57,7 @@ Blockly.IntersectionObserver.prototype.checkForIntersections = function() {
   // Allow blocks to go slightly offscreen so that effects such as glow do not get cut off.
   var margin = 12 * workspaceScale;
 
-  for (var i = 0; i < this.observing.length; i++) {
-    var block = this.observing[i];
+  this.observing.forEach(function (block) {
     var blockPos = block.getRelativeToSurfaceXY();
     var blockSize = null;
     if (RTL) {
@@ -95,5 +88,5 @@ Blockly.IntersectionObserver.prototype.checkForIntersections = function() {
     }
 
     block.setIntersects(visible);
-  }
+  });
 };

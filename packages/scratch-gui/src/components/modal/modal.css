@@ -1,6 +1,7 @@
 @import "../../css/colors.css";
 @import "../../css/units.css";
 @import "../../css/z-index.css";
+@import "../../css/asto-tokens.css";
 
 .modal-overlay {
     position: fixed;
@@ -25,11 +26,18 @@
 @keyframes astoModalPop {
     0% {
         opacity: 0;
-        transform: scale(0.96) translateY(14px);
+        transform: scale(0.94) translate3d(0, 24px, 0);
+        filter: blur(12px);
+    }
+    60% {
+        opacity: 1;
+        transform: scale(1.012) translate3d(0, -2px, 0);
+        filter: blur(1.5px);
     }
     100% {
         opacity: 1;
-        transform: scale(1) translateY(0);
+        transform: scale(1) translate3d(0, 0, 0);
+        filter: blur(0);
     }
 }
 
@@ -75,16 +83,17 @@
 .modal-content {
     margin: 100px auto;
     outline: none;
-    /* ASTO: 去掉白色边框，避免圆角处露出白色直角 */
-    border: 0;
+    /* ASTO: 实色主题底 + 与窗口外壳一致的圆角，圆角处不露白 */
+    border: 1px solid $asto-border;
+    background-color: $asto-surface;
     padding: 0;
-    border-radius: 1.25rem; /* ASTO: 弹窗大圆角 */
+    border-radius: $asto-radius-window;
     user-select: none;
     -webkit-app-region: no-drag; /* ASTO: 弹窗内所有点击不被窗口 drag 区吞掉 */
 
     font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
     overflow: hidden;
-    animation: astoModalPop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: astoModalPop 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

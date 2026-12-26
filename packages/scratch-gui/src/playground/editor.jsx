@@ -17,8 +17,10 @@
 import './import-first';
 
 import React from 'react';
+import {IconProvider} from '@icon-park/react/es/runtime';
 
+import {ASTO_ICON_CONFIGS} from '../lib/asto-glyph.jsx';
 import Interface from './render-interface.jsx';
 import render from './app-target';
 
-render(<Interface />);
+render(<IconProvider value={ASTO_ICON_CONFIGS}><Interface /></IconProvider>);

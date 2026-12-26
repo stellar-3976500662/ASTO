@@ -1,6 +1,8 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 
+import Music from '@icon-park/react/es/icons/Music';
+
 import styles from './asto-music-box.css';
 import {on as busOn} from '../../lib/asto-tools-bus';
 import AstoWindow from '../asto-window/asto-window.jsx';
@@ -12,12 +14,7 @@ import AstoWindow from '../asto-window/asto-window.jsx';
 const MUSIC_SITE = './reflect-stellar.html';
 
 const DiscIcon = ({size}) => (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <circle cx="10.5" cy="12.5" r="6.5" />
-        <circle cx="10.5" cy="12.5" r="1.5" />
-        <path d="M17 5.5 21 3v11" />
-        <path d="M18.8 14a2.6 2.6 0 1 1-5.2 1" />
-    </svg>
+    <Music size={size} strokeWidth={7} theme="outline" aria-hidden="true" focusable="false" />
 );
 DiscIcon.propTypes = {size: PropTypes.number};
 DiscIcon.defaultProps = {size: 20};

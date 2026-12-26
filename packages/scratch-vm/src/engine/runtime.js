@@ -217,6 +217,13 @@ class Runtime extends EventEmitter {
         this.targets = [];
 
         /**
+         * ASTO: O(1) lookup index for targets by id. Kept in sync with `this.targets`
+         * on add/remove; self-heals if external code replaces the array.
+         * @type {Map.<string, !Target>}
+         */
+        this._targetsById = new Map();
+
+        /**
          * Targets in reverse order of execution. Shares its order with drawables.
          * @type {Array.<!Target>}
          */
@@ -343,7 +350,7 @@ class Runtime extends EventEmitter {
          * WORK_TIME.
          * @type {!number}
          */
-        this.currentStepTime = 1000 / 30;
+        this.currentStepTime = 1000 / 60;
 
         // Set an intial value for this.currentMSecs
         this.updateCurrentMSecs();
@@ -958,8 +965,8 @@ class Runtime extends EventEmitter {
      * @const {number}
      */
     static get MAX_CLONES () {
-        // tw: clone limit is set per-runtime in runtimeOptions, this is only the initial value
-        return 300;
+        // ASTO: clone limit is set per-runtime in runtimeOptions, this is only the initial value
+        return 1000;
     }
 
     // -----------------------------------------------------------------------------
@@ -2219,10 +2226,6 @@ class Runtime extends EventEmitter {
             optMatchFields[opts] = optMatchFields[opts].toUpperCase();
         }
 
-        // tw: By assuming that all new threads will not interfere with eachother, we can optimize the loops
-        // inside the allScriptsByOpcodeDo callback below.
-        const startingThreadListLength = this.threads.length;
-
         // Consider all scripts, looking for hats with opcode `requestedHatOpcode`.
         this.allScriptsByOpcodeDo(requestedHatOpcode, (script, target) => {
             const {
@@ -2251,17 +2254,15 @@ class Runtime extends EventEmitter {
                     return;
                 }
             } else {
-                // If `restartExistingThreads` is false, we should
-                // give up if any threads with the top block are running.
-                for (let j = 0; j < startingThreadListLength; j++) {
-                    if (this.threads[j].target === target &&
-                        this.threads[j].topBlock === topBlockId &&
-                        // stack click threads and hat threads can coexist
-                        !this.threads[j].stackClick &&
-                        this.threads[j].status !== Thread.STATUS_DONE) {
-                        // Some thread is already running.
-                        return;
-                    }
+                // ASTO: threadMap excludes stackClick/updateMonitor threads, so checking
+                // the thread id here is an O(1) equivalent of scanning all active threads.
+                // Eliminates O(N^2) work when spawning hundreds of clone-start threads.
+                const existingThread = this.threadMap.get(
+                    Thread.getIdFromTargetAndBlock(target, topBlockId)
+                );
+                if (existingThread && existingThread.status !== Thread.STATUS_DONE) {
+                    // Some thread is already running.
+                    return;
                 }
             }
             // Start the thread with this top block.
@@ -2297,7 +2298,8 @@ class Runtime extends EventEmitter {
             if (target.isOriginal) target.deleteMonitors();
         });
 
-        this.targets.map(this.disposeTarget, this);
+        // Iterate a snapshot: disposeTarget removes entries from this.targets in place.
+        this.targets.slice().forEach(this.disposeTarget, this);
         this.extensionStorage = {};
         // tw: explicitly emit a MONITORS_UPDATE instead of relying on implicit behavior of _step()
         if (!this._monitorState.empty()) {
@@ -2339,6 +2341,7 @@ class Runtime extends EventEmitter {
      */
     addTarget (target) {
         this.targets.push(target);
+        this._targetsById.set(target.id, target);
         this.executableTargets.push(target);
         if (target.isStage && !this._stageTarget) {
             this._stageTarget = target;
@@ -2404,13 +2407,12 @@ class Runtime extends EventEmitter {
      * @param {!Target} disposingTarget Target to dispose of.
      */
     disposeTarget (disposingTarget) {
-        this.targets = this.targets.filter(target => {
-            if (disposingTarget !== target) return true;
-            // Allow target to do dispose actions.
-            target.dispose();
-            // Remove from list of targets.
-            return false;
-        });
+        const index = this.targets.indexOf(disposingTarget);
+        if (index < 0) return;
+        // Allow target to do dispose actions.
+        disposingTarget.dispose();
+        this.targets.splice(index, 1);
+        this._targetsById.delete(disposingTarget.id);
         if (this._stageTarget === disposingTarget) {
             this._stageTarget = null;
         }
@@ -2472,18 +2474,20 @@ class Runtime extends EventEmitter {
         // Emit stop event to allow blocks to clean up any state.
         this.emit(Runtime.PROJECT_STOP_ALL);
 
-        // Dispose all clones.
-        const newTargets = [];
+        // Dispose all clones (compact in place to avoid large allocations with many clones).
+        let nextTarget = 0;
         for (let i = 0; i < this.targets.length; i++) {
-            this.targets[i].onStopAll();
-            if (Object.prototype.hasOwnProperty.call(this.targets[i], 'isOriginal') &&
-                !this.targets[i].isOriginal) {
-                this.targets[i].dispose();
+            const target = this.targets[i];
+            target.onStopAll();
+            if (Object.prototype.hasOwnProperty.call(target, 'isOriginal') &&
+                !target.isOriginal) {
+                target.dispose();
+                this._targetsById.delete(target.id);
             } else {
-                newTargets.push(this.targets[i]);
+                this.targets[nextTarget++] = target;
             }
         }
-        this.targets = newTargets;
+        this.targets.length = nextTarget;
         // Dispose of the active thread.
         if (this.sequencer.activeThread !== null) {
             this._stopThread(this.sequencer.activeThread);
@@ -2537,9 +2541,22 @@ class Runtime extends EventEmitter {
             this.profiler.start(stepProfilerId);
         }
 
-        // Clean up threads that were told to stop during or since the last step
-        this.threads = this.threads.filter(thread => !thread.isKilled);
-        this.updateThreadMap();
+        // ASTO: compact killed threads in place and maintain threadMap incrementally.
+        // Avoids allocating a new array and rebuilding the whole Map every frame, which
+        // becomes a major GC hotspot with hundreds of clone threads.
+        const threads = this.threads;
+        let nextThread = 0;
+        for (let i = 0; i < threads.length; i++) {
+            const thread = threads[i];
+            if (thread.isKilled) {
+                if (!thread.stackClick && !thread.updateMonitor) {
+                    this.threadMap.delete(thread.getId());
+                }
+            } else {
+                threads[nextThread++] = thread;
+            }
+        }
+        threads.length = nextThread;
 
         // Find all edge-activated hats, and add them to threads to be evaluated.
         for (const hatType in this._hats) {
@@ -2566,9 +2583,11 @@ class Runtime extends EventEmitter {
         this._updateGlows(doneThreads);
         // Add done threads so that even if a thread finishes within 1 frame, the green
         // flag will still indicate that a script ran.
+        // ASTO: count monitor threads across both arrays without allocating a
+        // combined copy every frame.
         this._emitProjectRunStatus(
             this.threads.length + doneThreads.length -
-                this._getMonitorThreadCount([...this.threads, ...doneThreads]));
+                this._getMonitorThreadCount(this.threads, doneThreads));
         // Store threads that completed this iteration for testing and other
         // internal purposes.
         this._lastStepDoneThreads = doneThreads;
@@ -2621,11 +2640,16 @@ class Runtime extends EventEmitter {
      * @param {!Array.<Thread>} threads The set of threads to look through.
      * @return {number} The number of monitor threads in threads.
      */
-    _getMonitorThreadCount (threads) {
+    _getMonitorThreadCount (threads, extraThreads) {
         let count = 0;
-        threads.forEach(thread => {
-            if (thread.updateMonitor) count++;
-        });
+        for (let i = 0; i < threads.length; i++) {
+            if (threads[i].updateMonitor) count++;
+        }
+        if (extraThreads) {
+            for (let i = 0; i < extraThreads.length; i++) {
+                if (extraThreads[i].updateMonitor) count++;
+            }
+        }
         return count;
     }
 
@@ -2997,39 +3021,40 @@ class Runtime extends EventEmitter {
      * @param {Array.<Thread>=} optExtraThreads Optional list of inactive threads.
      */
     _updateGlows (optExtraThreads) {
-        const searchThreads = [];
-        searchThreads.push(...this.threads);
-        if (optExtraThreads) {
-            searchThreads.push(...optExtraThreads);
-        }
-        // Set of scripts that request a glow this frame.
-        const requestedGlowsThisFrame = [];
+        // ASTO: iterate the two thread arrays directly instead of spreading them into
+        // a giant temporary array (safe even with thousands of clone threads).
+        const requestedGlowsThisFrame = new Set();
         // Final set of scripts glowing during this frame.
         const finalScriptGlows = [];
         // Find all scripts that should be glowing.
-        for (let i = 0; i < searchThreads.length; i++) {
-            const thread = searchThreads[i];
-            const target = thread.target;
-            if (target === this._editingTarget) {
-                const blockForThread = thread.blockGlowInFrame;
-                if (thread.requestScriptGlowInFrame || thread.stackClick) {
-                    let script = target.blocks.getTopLevelScript(blockForThread);
-                    if (!script) {
-                        // Attempt to find in flyout blocks.
-                        script = this.flyoutBlocks.getTopLevelScript(
-                            blockForThread
-                        );
-                    }
-                    if (script) {
-                        requestedGlowsThisFrame.push(script);
+        for (let pass = 0; pass < (optExtraThreads ? 2 : 1); pass++) {
+            const list = pass === 0 ? this.threads : optExtraThreads;
+            for (let i = 0; i < list.length; i++) {
+                const thread = list[i];
+                const target = thread.target;
+                if (target === this._editingTarget) {
+                    const blockForThread = thread.blockGlowInFrame;
+                    if (thread.requestScriptGlowInFrame || thread.stackClick) {
+                        let script = target.blocks.getTopLevelScript(blockForThread);
+                        if (!script) {
+                            // Attempt to find in flyout blocks.
+                            script = this.flyoutBlocks.getTopLevelScript(
+                                blockForThread
+                            );
+                        }
+                        if (script) {
+                            requestedGlowsThisFrame.add(script);
+                        }
                     }
                 }
             }
         }
         // Compare to previous frame.
-        for (let j = 0; j < this._scriptGlowsPreviousFrame.length; j++) {
-            const previousFrameGlow = this._scriptGlowsPreviousFrame[j];
-            if (requestedGlowsThisFrame.indexOf(previousFrameGlow) < 0) {
+        const previousFrame = this._scriptGlowsPreviousFrame;
+        const previousSet = new Set(previousFrame);
+        for (let j = 0; j < previousFrame.length; j++) {
+            const previousFrameGlow = previousFrame[j];
+            if (!requestedGlowsThisFrame.has(previousFrameGlow)) {
                 // Glow turned off.
                 this.glowScript(previousFrameGlow, false);
             } else {
@@ -3037,9 +3062,8 @@ class Runtime extends EventEmitter {
                 finalScriptGlows.push(previousFrameGlow);
             }
         }
-        for (let k = 0; k < requestedGlowsThisFrame.length; k++) {
-            const currentFrameGlow = requestedGlowsThisFrame[k];
-            if (this._scriptGlowsPreviousFrame.indexOf(currentFrameGlow) < 0) {
+        for (const currentFrameGlow of requestedGlowsThisFrame) {
+            if (!previousSet.has(currentFrameGlow)) {
                 // Glow turned on.
                 this.glowScript(currentFrameGlow, true);
                 finalScriptGlows.push(currentFrameGlow);
@@ -3212,13 +3236,29 @@ class Runtime extends EventEmitter {
      * @param {string} targetId Id of target to find.
      * @return {?Target} The target, if found.
      */
-    getTargetById (targetId) {
+    /**
+     * ASTO: rebuild the id index when external code replaces `this.targets` directly.
+     */
+    _rebuildTargetIdMap () {
+        const map = this._targetsById;
+        map.clear();
         for (let i = 0; i < this.targets.length; i++) {
             const target = this.targets[i];
-            if (target.id === targetId) {
-                return target;
-            }
+            map.set(target.id, target);
         }
+    }
+
+    getTargetById (targetId) {
+        const map = this._targetsById;
+        if (map.size !== this.targets.length) {
+            this._rebuildTargetIdMap();
+        }
+        let target = map.get(targetId);
+        if (!target) {
+            this._rebuildTargetIdMap();
+            target = map.get(targetId);
+        }
+        return target;
     }
 
     /**
@@ -3500,7 +3540,28 @@ class Runtime extends EventEmitter {
         this.emit(Runtime.ASSET_PROGRESS, this.finishedAssetRequests, this.totalAssetRequests);
     }
 
+    /**
+     * Coalesce bursts of asset progress into at most one event per frame.
+     * Large projects can request hundreds of assets at once; emitting on every
+     * single one floods listeners with DOM and i18n work on the main thread.
+     */
+    _scheduleAssetProgress () {
+        if (this._assetProgressRaf) return;
+        if (typeof requestAnimationFrame !== 'function') {
+            this.emitAssetProgress();
+            return;
+        }
+        this._assetProgressRaf = requestAnimationFrame(() => {
+            this._assetProgressRaf = 0;
+            this.emitAssetProgress();
+        });
+    }
+
     resetProgress () {
+        if (this._assetProgressRaf) {
+            if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(this._assetProgressRaf);
+            this._assetProgressRaf = 0;
+        }
         this.finishedAssetRequests = 0;
         this.totalAssetRequests = 0;
         this.emitAssetProgress();
@@ -3514,17 +3575,17 @@ class Runtime extends EventEmitter {
      */
     wrapAssetRequest (callback) {
         this.totalAssetRequests++;
-        this.emitAssetProgress();
+        this._scheduleAssetProgress();
 
         const onSuccess = result => {
             this.finishedAssetRequests++;
-            this.emitAssetProgress();
+            this._scheduleAssetProgress();
             return result;
         };
 
         const onError = error => {
             this.finishedAssetRequests++;
-            this.emitAssetProgress();
+            this._scheduleAssetProgress();
             throw error;
         };
 

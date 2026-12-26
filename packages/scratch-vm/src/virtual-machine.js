@@ -128,6 +128,9 @@ class VirtualMachine extends EventEmitter {
         this.runtime.on(Runtime.EXTENSION_ADDED, categoryInfo => {
             this.emit(Runtime.EXTENSION_ADDED, categoryInfo);
         });
+        this.runtime.on('EXTENSION_REMOVED', extensionId => {
+            this.emit('EXTENSION_REMOVED', extensionId);
+        });
         this.runtime.on(Runtime.EXTENSION_FIELD_ADDED, (fieldName, fieldImplementation) => {
             this.emit(Runtime.EXTENSION_FIELD_ADDED, fieldName, fieldImplementation);
         });
@@ -832,13 +835,22 @@ class VirtualMachine extends EventEmitter {
 
         targets = targets.filter(target => !!target);
 
-        return this._loadExtensions(extensions.extensionIDs, extensions.extensionURLs).then(() => {
-            targets.forEach(target => {
-                this.runtime.addTarget(target);
-                (/** @type RenderedTarget */ target).updateAllDrawableProperties();
-                // Ensure unique sprite name
-                if (target.isSprite()) this.renameSprite(target.id, target.getName());
-            });
+        return this._loadExtensions(extensions.extensionIDs, extensions.extensionURLs).then(async () => {
+            // Install large numbers of targets in small batches so the renderer and
+            // loading UI can breathe between expensive drawable/texture creations.
+            const batchSize = targets.length > 24 ? 6 : 16;
+            for (let i = 0; i < targets.length; i += batchSize) {
+                const batch = targets.slice(i, i + batchSize);
+                batch.forEach(target => {
+                    this.runtime.addTarget(target);
+                    (/** @type RenderedTarget */ target).updateAllDrawableProperties();
+                    // Ensure unique sprite name
+                    if (target.isSprite()) this.renameSprite(target.id, target.getName());
+                });
+                if (i + batchSize < targets.length) {
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                }
+            }
             if (layerOrders) {
                 // Sort the executable targets by layer order.
                 this.runtime.executableTargets.sort((a, b) => layerOrders.get(a) - layerOrders.get(b));
@@ -1741,35 +1753,30 @@ class VirtualMachine extends EventEmitter {
             return;
         }
 
-        // Create a list of broadcast message Ids according to the stage variables
+        // Create a set of broadcast message Ids according to the stage variables
         const stageVariables = this.runtime.getTargetForStage().variables;
-        let messageIds = [];
+        const unusedBroadcastIds = new Set();
         for (const varId in stageVariables) {
             if (stageVariables[varId].type === Variable.BROADCAST_MESSAGE_TYPE) {
-                messageIds.push(varId);
+                unusedBroadcastIds.add(varId);
             }
         }
-        // Go through all blocks on all targets, removing referenced
-        // broadcast ids from the list.
+        // Go through all blocks on all targets, dropping referenced broadcast ids.
+        // Using a Set avoids O(N^2) array copies on large projects.
         for (let i = 0; i < this.runtime.targets.length; i++) {
             const currTarget = this.runtime.targets[i];
             const currBlocks = currTarget.blocks._blocks;
             for (const blockId in currBlocks) {
-                if (currBlocks[blockId].fields.BROADCAST_OPTION) {
-                    const id = currBlocks[blockId].fields.BROADCAST_OPTION.id;
-                    const index = messageIds.indexOf(id);
-                    if (index !== -1) {
-                        messageIds = messageIds.slice(0, index)
-                            .concat(messageIds.slice(index + 1));
-                    }
+                const broadcastField = currBlocks[blockId].fields.BROADCAST_OPTION;
+                if (broadcastField) {
+                    unusedBroadcastIds.delete(broadcastField.id);
                 }
             }
         }
-        // Anything left in messageIds is not referenced by a block, so delete it.
-        for (let i = 0; i < messageIds.length; i++) {
-            const id = messageIds[i];
+        // Anything left in unusedBroadcastIds is not referenced by a block, so delete it.
+        unusedBroadcastIds.forEach(id => {
             delete this.runtime.getTargetForStage().variables[id];
-        }
+        });
         const globalVarMap = Object.assign({}, this.runtime.getTargetForStage().variables);
         const localVarMap = this.editingTarget.isStage ?
             Object.create(null) :

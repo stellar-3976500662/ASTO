@@ -13,7 +13,7 @@ const detectAlign = () => {
     } catch (e) {
         // ignore
     }
-    return ALIGN_LEFT;
+    return ALIGN_CENTER;
 };
 
 const initialState = {

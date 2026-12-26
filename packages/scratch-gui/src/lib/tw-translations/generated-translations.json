@@ -4909,6 +4909,7 @@
         "tw.saveTo": "保存到 {file}",
         "tw.scratchUnsafeCloud": "如果你创建这个云变量，作品就会超过 Scratch 的 {number} 个变量的限制，如果你把作品上传到 Scratch，有些云变量就不能正常发挥其作用。",
         "tw.securityManager.allow": "允许",
+        "tw.securityManager.allowAll": "同意全部",
         "tw.securityManager.deny": "拒绝",
         "tw.securityManager.title": "扩展安全警告",
         "tw.securityManager.trust": "如果允许，将自动允许后续对同一站点的请求。",

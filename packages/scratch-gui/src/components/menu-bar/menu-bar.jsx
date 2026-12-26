@@ -8,6 +8,11 @@ import bindAll from 'lodash.bindall';
 import bowser from 'bowser';
 import React from 'react';
 
+import Minus from '@icon-park/react/es/icons/Minus';
+import Square from '@icon-park/react/es/icons/Square';
+import Copy from '@icon-park/react/es/icons/Copy';
+import Close from '@icon-park/react/es/icons/Close';
+
 import VM from 'scratch-vm';
 
 import Box from '../box/box.jsx';
@@ -577,6 +582,8 @@ class MenuBar extends React.Component {
                                 </MenuBarMenu>
                             </MenuLabel>
                         </div>}
+                        {/* ASTO: LOGO 位于“调试”按钮左边，随菜单栏对齐方式一起移动 */}
+                        <AstoLogo className={styles.astoLogo} />
                         {(this.props.canChangeTheme || this.props.canChangeLanguage) && (<SettingsMenu
                             canChangeLanguage={this.props.canChangeLanguage}
                             canChangeTheme={this.props.canChangeTheme}
@@ -899,7 +906,7 @@ class MenuBar extends React.Component {
                                 </MenuSection>
                                 <MenuSection>
                                     <MenuItem
-                                        icon="settings"
+                                        icon="asto"
                                         onClick={this.props.onClickSettingsModal}
                                     >
                                         <FormattedMessage
@@ -1173,8 +1180,6 @@ class MenuBar extends React.Component {
 
                 {aboutButton}
 
-                <AstoLogo className={styles.astoLogo} />
-
                 {shell && (
                     <div className={styles.windowControls}>
                         <button
@@ -1183,15 +1188,7 @@ class MenuBar extends React.Component {
                             aria-label="最小化"
                             onClick={() => shell.minimize()}
                         >
-                            <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
-                                <path
-                                    d="M2 6h8"
-                                    stroke="currentColor"
-                                    strokeWidth="1.2"
-                                    strokeLinecap="round"
-                                    fill="none"
-                                />
-                            </svg>
+                            <Minus size={10} strokeWidth={6} theme="outline" aria-hidden="true" focusable="false" />
                         </button>
                         <button
                             className={styles.windowButton}
@@ -1199,48 +1196,22 @@ class MenuBar extends React.Component {
                             aria-label="最大化 / 还原"
                             onClick={() => shell.toggleMaximize()}
                         >
-                            <svg
+                            <Square
                                 className={styles.windowIconMax}
-                                viewBox="0 0 12 12"
-                                width="10"
-                                height="10"
+                                size={10}
+                                strokeWidth={6}
+                                theme="outline"
                                 aria-hidden="true"
-                            >
-                                <rect
-                                    x="2.2"
-                                    y="2.2"
-                                    width="7.6"
-                                    height="7.6"
-                                    rx="1"
-                                    stroke="currentColor"
-                                    strokeWidth="1.1"
-                                    fill="none"
-                                />
-                            </svg>
-                            <svg
+                                focusable="false"
+                            />
+                            <Copy
                                 className={styles.windowIconRestore}
-                                viewBox="0 0 12 12"
-                                width="10"
-                                height="10"
+                                size={10}
+                                strokeWidth={6}
+                                theme="outline"
                                 aria-hidden="true"
-                            >
-                                <rect
-                                    x="1.6"
-                                    y="3.6"
-                                    width="6.4"
-                                    height="6.4"
-                                    rx="1"
-                                    stroke="currentColor"
-                                    strokeWidth="1.1"
-                                    fill="none"
-                                />
-                                <path
-                                    d="M3.8 2.6V2a.8.8 0 0 1 .8-.8h5.2a.8.8 0 0 1 .8.8v5.2a.8.8 0 0 1-.8.8h-.6"
-                                    stroke="currentColor"
-                                    strokeWidth="1.1"
-                                    fill="none"
-                                />
-                            </svg>
+                                focusable="false"
+                            />
                         </button>
                         <button
                             className={classNames(styles.windowButton, styles.windowButtonClose)}
@@ -1248,15 +1219,7 @@ class MenuBar extends React.Component {
                             aria-label="关闭"
                             onClick={() => shell.close()}
                         >
-                            <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
-                                <path
-                                    d="M1 1 L11 11 M11 1 L1 11"
-                                    stroke="currentColor"
-                                    strokeWidth="1.3"
-                                    strokeLinecap="round"
-                                    fill="none"
-                                />
-                            </svg>
+                            <Close size={10} strokeWidth={6} theme="outline" aria-hidden="true" focusable="false" />
                         </button>
                     </div>
                 )}

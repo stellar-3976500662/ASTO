@@ -10,6 +10,7 @@ const DesktopSettingsWindow = require('./desktop-settings');
 const PrivacyWindow = require('./privacy');
 const AboutWindow = require('./about');
 const PackagerWindow = require('./packager');
+const PackagerPreviewWindow = require('./packager-preview');
 const {createAtomicWriteStream} = require('../atomic-write-stream');
 const {translate, updateLocale, getStrings} = require('../l10n');
 const {APP_NAME} = require('../brand');
@@ -249,6 +250,11 @@ class EditorWindow extends ProjectRunningWindow {
       }
       return this.openedFiles.get(id);
     };
+
+    this.window.webContents.on('did-create-window', (newWindow) => {
+      const childWindow = new PackagerPreviewWindow(this.window, newWindow);
+      childWindow.protocol = this.protocol;
+    });
 
     let processingWillPreventUnload = false;
     this.window.webContents.on('will-prevent-unload', () => {
@@ -643,6 +649,15 @@ class EditorWindow extends ProjectRunningWindow {
       ExtensionDocumentationWindow.open(extensionsDocsMatch[1]);
       return {
         action: 'deny'
+      };
+    }
+
+    // 打包器以 iframe 嵌在编辑器内，预览用 about:blank 打开并通过 opener 通信
+    if (details.url === 'about:blank' || details.url.startsWith('blob:')) {
+      return {
+        action: 'allow',
+        outlivesOpener: true,
+        overrideBrowserWindowOptions: PackagerPreviewWindow.getBrowserWindowOverrides()
       };
     }
 

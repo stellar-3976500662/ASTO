@@ -53,7 +53,7 @@ class UsernameModal extends React.Component {
     }
     handleInfiniteClonesChange (e) {
         this.props.vm.setRuntimeOptions({
-            maxClones: e.target.checked ? Infinity : 300
+            maxClones: e.target.checked ? Infinity : 1000
         });
     }
     handleRemoveFencingChange (e) {

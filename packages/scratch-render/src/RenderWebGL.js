@@ -406,9 +406,24 @@ class RenderWebGL extends EventEmitter {
      */
     resize (pixelsWide, pixelsTall) {
         const {canvas} = this._gl;
-        const pixelRatio = window.devicePixelRatio || 1;
-        const newWidth = Math.round(pixelsWide * pixelRatio);
-        const newHeight = Math.round(pixelsTall * pixelRatio);
+        // ASTO: in the 2D mirror path (software compositing, GPU disabled), supersampling
+        // by devicePixelRatio makes every frame copy up to 4x more pixels between the
+        // offscreen WebGL canvas and the on-screen 2D canvas, especially in fullscreen.
+        // The mirror is displayed 1:1 in CSS pixels, so a 1:1 backing buffer is enough.
+        const pixelRatio = this._mirrorCanvas ? 1 : (window.devicePixelRatio || 1);
+        let newWidth = Math.round(pixelsWide * pixelRatio);
+        let newHeight = Math.round(pixelsTall * pixelRatio);
+
+        // ASTO: cap fullscreen software-composited buffers so even 2K/4K displays
+        // stay within a fixed per-frame WebGL + CPU mirror copy budget.
+        if (this._mirrorCanvas) {
+            const maxPixels = 1920 * 1080;
+            if (newWidth * newHeight > maxPixels) {
+                const scale = Math.sqrt(maxPixels / (newWidth * newHeight));
+                newWidth = Math.max(1, Math.round(newWidth * scale));
+                newHeight = Math.max(1, Math.round(newHeight * scale));
+            }
+        }
 
         // Certain operations, such as moving the color picker, call `resize` once per frame, even though the canvas
         // size doesn't change. To avoid unnecessary canvas updates, check that we *really* need to resize the canvas.
@@ -420,9 +435,9 @@ class RenderWebGL extends EventEmitter {
             this._updateOverlays();
 
             // Resizing the canvas causes it to be cleared, so redraw it.
+            // draw() already calls _syncMirror() at the end.
             this.dirty = true;
             this.draw();
-            this._syncMirror();
         }
 
     }
@@ -1000,6 +1015,7 @@ class RenderWebGL extends EventEmitter {
     setMirrorCanvas (canvas) {
         this._mirrorCanvas = canvas || null;
         this._mirrorCtx = canvas ? canvas.getContext('2d', {alpha: false}) : null;
+        if (this._mirrorCtx) this._mirrorCtx.imageSmoothingEnabled = false;
         if (this._mirrorCanvas && this._gl && this._gl.canvas) {
             this._mirrorCanvas.width = this._gl.canvas.width;
             this._mirrorCanvas.height = this._gl.canvas.height;
@@ -1015,6 +1031,8 @@ class RenderWebGL extends EventEmitter {
         if (dst.width !== src.width || dst.height !== src.height) {
             dst.width = src.width;
             dst.height = src.height;
+            // Resizing resets 2D context state; 1:1 pixel copy needs no filtering.
+            this._mirrorCtx.imageSmoothingEnabled = false;
         }
         if (src.width > 0 && src.height > 0) {
             this._mirrorCtx.drawImage(src, 0, 0);

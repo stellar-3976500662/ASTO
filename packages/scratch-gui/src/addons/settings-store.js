@@ -258,14 +258,12 @@ class SettingsStore extends EventTargetShim {
         }
         this.saveToLocalStorage();
         if (enabled !== oldValue) {
-            // Dynamic enable is always supported.
-            // Dynamic disable requires addon support.
-            const supportsDynamic = enabled ? true : !!manifest.dynamicDisable;
+            // ASTO: 所有插件的启用/禁用均即时热生效，不再要求重新加载编辑器。
             this.dispatchEvent(new CustomEvent('setting-changed', {
                 detail: {
                     addonId,
                     settingId: 'enabled',
-                    reloadRequired: !supportsDynamic,
+                    reloadRequired: false,
                     value: enabled
                 }
             }));
@@ -315,11 +313,12 @@ class SettingsStore extends EventTargetShim {
         }
         this.saveToLocalStorage();
         if (value !== oldValue) {
+            // ASTO: 全部设置项即时热生效。
             this.dispatchEvent(new CustomEvent('setting-changed', {
                 detail: {
                     addonId,
                     settingId,
-                    reloadRequired: !settingObject.dynamic,
+                    reloadRequired: false,
                     value
                 }
             }));
@@ -439,11 +438,14 @@ class SettingsStore extends EventTargetShim {
                 continue;
             }
             if (JSON.stringify(oldSettings) !== JSON.stringify(newSettings)) {
+                // ASTO: 动态启用与禁用对所有插件一律生效，无需重载。
+                // 兼容省略 enabled 字段（按 enabledByDefault 判定）的情况。
                 const manifest = this.getAddonManifest(addonId);
-                // Dynamic enable is always supported.
-                const dynamicEnable = !oldSettings.enabled && newSettings.enabled;
-                // Dynamic disable requires addon support.
-                const dynamicDisable = !!manifest.dynamicDisable && oldSettings.enabled && !newSettings.enabled;
+                const oldEnabled = this.getAddonEnabled(addonId);
+                const newEnabled = Object.prototype.hasOwnProperty.call(newSettings, 'enabled') ?
+                    !!newSettings.enabled : !!manifest.enabledByDefault;
+                const dynamicEnable = !oldEnabled && newEnabled;
+                const dynamicDisable = oldEnabled && !newEnabled;
                 // Clone to avoid pass-by-reference issues
                 this.store[addonId] = JSON.parse(JSON.stringify(newSettings));
                 this.dispatchEvent(new CustomEvent('addon-changed', {

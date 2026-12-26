@@ -421,7 +421,7 @@ const TWStateManager = function (WrappedComponent) {
                     searchParams.set('size', `${width}x${height}`);
                 }
 
-                if (this.props.framerate === 30) {
+                if (this.props.framerate === 60) {
                     searchParams.delete('fps');
                 } else {
                     searchParams.set('fps', this.props.framerate);
@@ -459,7 +459,7 @@ const TWStateManager = function (WrappedComponent) {
                     // Leave ?stuck as-is when in editor
                 }
 
-                if (runtimeOptions.maxClones === 300) {
+                if (runtimeOptions.maxClones === 1000) {
                     searchParams.delete('clones');
                 } else {
                     searchParams.set('clones', runtimeOptions.maxClones);

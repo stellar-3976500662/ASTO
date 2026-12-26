@@ -18,12 +18,27 @@ import StageWrapper from '../../containers/stage-wrapper.jsx';
 import Loader from '../loader/loader.jsx';
 import Box from '../box/box.jsx';
 import AstoWindow from '../asto-window/asto-window.jsx';
-import AstoMinimizedTabs from '../asto-window/asto-minimized-tabs.jsx';
+import AstoDock from '../asto-dock/asto-dock.jsx';
+import AstoProjectExplorer from '../asto-project-explorer/asto-project-explorer.jsx';
 import BilupCollabModal from '../bilup-collab-modal/bilup-collab-modal.jsx';
 import AstoMusicSpectrum from '../asto-music-box/asto-music-spectrum.jsx';
 import AstoMusicBox from '../asto-music-box/asto-music-box.jsx';
 import AstoTerminal from '../asto-terminal/asto-terminal.jsx';
-import {closeAstoWindow} from '../../reducers/asto-windows';
+import {openAstoWindow, closeAstoWindow} from '../../reducers/asto-windows';
+import {BLOCKS_TAB_INDEX, PROJECT_TAB_INDEX} from '../../reducers/editor-tab';
+import {
+    openSettingsModal,
+    openExtensionLibrary,
+    openRestorePointModal,
+    openSpriteLibrary,
+    openCostumeLibrary,
+    openBackdropLibrary,
+    openSoundLibrary,
+    openSoundRecorder,
+    openFontsModal
+} from '../../reducers/modals';
+import {setLaunchOrigin, OPENABLE_WINDOWS} from '../../lib/asto-window-registry';
+import {on, emit as busEmit} from '../../lib/asto-tools-bus';
 import MenuBar from '../menu-bar/menu-bar.jsx';
 import CostumeLibrary from '../../containers/costume-library.jsx';
 import BackdropLibrary from '../../containers/backdrop-library.jsx';
@@ -57,6 +72,7 @@ import addExtensionIcon from './icon--extensions.svg';
 import codeIcon from '!../../lib/tw-recolor/build!./icon--code.svg';
 import costumesIcon from '!../../lib/tw-recolor/build!./icon--costumes.svg';
 import soundsIcon from '!../../lib/tw-recolor/build!./icon--sounds.svg';
+import projectIcon from '!../../lib/tw-recolor/build!./icon--project.svg';
 
 const messages = defineMessages({
     addExtension: {
@@ -202,9 +218,48 @@ const GUIComponent = props => {
         invalidProjectModalVisible,
         astoWindows,
         vm,
+        projectTitle,
         ...componentProps
     } = omit(props, 'dispatch');
     const dispatch = props.dispatch;
+
+    // ASTO: 终端 / DOCK 统一弹窗启动指令（单个或一键打开全部弹窗）
+    useEffect(() => {
+        const launch = id => {
+            if (!dispatch) return;
+            switch (id) {
+            case 'packager': dispatch(openAstoWindow('packager')); break;
+            case 'addons': dispatch(openAstoWindow('addons', '')); break;
+            case 'settings': dispatch(openSettingsModal()); break;
+            case 'terminal': busEmit('terminal:open'); break;
+            case 'musicbox': busEmit('music:panel', {open: true}); break;
+            case 'collab': busEmit('collab:open'); break;
+            case 'extensionLibrary': dispatch(openExtensionLibrary()); break;
+            case 'restorePoints': dispatch(openRestorePointModal()); break;
+            case 'spriteLibrary': dispatch(openSpriteLibrary()); break;
+            case 'costumeLibrary': dispatch(openCostumeLibrary()); break;
+            case 'backdropLibrary': dispatch(openBackdropLibrary()); break;
+            case 'soundLibrary': dispatch(openSoundLibrary()); break;
+            case 'soundRecorder': dispatch(openSoundRecorder()); break;
+            case 'fonts': dispatch(openFontsModal()); break;
+            default: break;
+            }
+        };
+        const timers = [];
+        const unsubOne = on('asto:open-window', launch);
+        const unsubAll = on('asto:open-all-windows', () => {
+            // 从菜单/终端触发，不沿用上一次点击坐标；由窗口级联偏移自然错开
+            setLaunchOrigin(null);
+            OPENABLE_WINDOWS.forEach((entry, i) => {
+                timers.push(setTimeout(() => launch(entry.id), i * 45));
+            });
+        });
+        return () => {
+            unsubOne();
+            unsubAll();
+            timers.forEach(timer => clearTimeout(timer));
+        };
+    }, [dispatch]);
 
     // ASTO: 点击空白处关闭所有右键菜单（含 react-contextmenu 与 Blockly 菜单）。
     // 库自带的 handleOutsideClick 在工作区点击时被 Blockly stopPropagation 拦截，此处用捕获阶段兜底。
@@ -239,9 +294,10 @@ const GUIComponent = props => {
         };
     }, [stageSizeMode]);
 
-    // ASTO: 编辑器主题切换时同步给打包器 iframe（打开时的初值由 URL 参数传入）
+    // ASTO: 编辑器主题切换时同步给打包器 iframe，src 保持不变，避免重载打包器
     const packagerAppearance = getPackagerThemeInfo(theme);
-    useEffect(() => {
+    const packagerOpen = !!(astoWindows && astoWindows.packager);
+    const syncPackagerTheme = () => {
         const iframe = document.querySelector('iframe[data-asto-packager="true"]');
         if (!iframe || !iframe.contentWindow) return;
         try {
@@ -251,7 +307,10 @@ const GUIComponent = props => {
                 accent: packagerAppearance.accent
             }, '*');
         } catch (e) { /* 跨域或尚未就绪时忽略 */ }
-    }, [packagerAppearance.theme, packagerAppearance.accent]);
+    };
+    useEffect(() => {
+        syncPackagerTheme();
+    }, [packagerAppearance.theme, packagerAppearance.accent, packagerOpen]);
 
     if (children) {
         return <Box {...componentProps}>{children}</Box>;
@@ -294,9 +353,8 @@ const GUIComponent = props => {
                         <iframe
                             title="打包器"
                             data-asto-packager="true"
-                            src={`${basePath}packager.html?import_from=${encodeURIComponent(location.origin)}` +
-                                `&asto_theme=${packagerAppearance.theme}` +
-                                `&asto_accent=${encodeURIComponent(packagerAppearance.accent)}`}
+                            src={`${basePath}packager.html?import_from=${encodeURIComponent(location.origin)}`}
+                            onLoad={syncPackagerTheme}
                             style={{flex: 1, width: '100%', border: 0}}
                         />
                     </AstoWindow>
@@ -527,8 +585,20 @@ const GUIComponent = props => {
                                             id="gui.gui.soundsTab"
                                         />
                                     </Tab>
-                                    {/* ASTO: 最小化弹窗收进左侧标签栏 */}
-                                    <AstoMinimizedTabs />
+                                    <Tab
+                                        className={tabClassNames.tab}
+                                        onMouseEnter={handleTabCtrlHover(PROJECT_TAB_INDEX)}
+                                    >
+                                        <img
+                                            draggable={false}
+                                            src={projectIcon()}
+                                        />
+                                        <FormattedMessage
+                                            defaultMessage="工程"
+                                            description="Button to get to the project file explorer"
+                                            id="gui.gui.projectTab"
+                                        />
+                                    </Tab>
                                 </TabList>
                                 <TabPanel className={tabClassNames.tabPanel}>
                                     <Box className={styles.blocksWrapper}>
@@ -571,6 +641,14 @@ const GUIComponent = props => {
                                 <TabPanel className={tabClassNames.tabPanel}>
                                     {soundsTabVisible ? <SoundTab vm={vm} /> : null}
                                 </TabPanel>
+                                <TabPanel className={tabClassNames.tabPanel}>
+                                    <AstoProjectExplorer
+                                        active={activeTabIndex === PROJECT_TAB_INDEX}
+                                        projectTitle={projectTitle}
+                                        vm={vm}
+                                        onClose={() => onActivateTab(BLOCKS_TAB_INDEX)}
+                                    />
+                                </TabPanel>
                             </Tabs>
                             {backpackVisible ? (
                                 <Backpack host={backpackHost} />
@@ -601,6 +679,13 @@ const GUIComponent = props => {
                 <AstoMusicBox />
                 {/* ASTO: 编辑器命令终端（含手动蓝屏） */}
                 <AstoTerminal vm={vm} />
+                {/* ASTO: 底部 DOCK —— 快速启动与窗口管理枢纽 */}
+                <AstoDock
+                    visible={!loading && !isCreating}
+                    onOpenPackager={onClickPackager}
+                    onOpenAddons={onClickAddonSettings}
+                    onOpenSettings={() => dispatch && dispatch(openSettingsModal())}
+                />
             </Box>
         );
     }}</MediaQuery>);
@@ -613,6 +698,7 @@ GUIComponent.propTypes = {
         addonsHash: PropTypes.string
     }),
     dispatch: PropTypes.func,
+    projectTitle: PropTypes.string,
     accountNavOpen: PropTypes.bool,
     activeTabIndex: PropTypes.number,
     authorId: PropTypes.oneOfType([PropTypes.string, PropTypes.bool]), // can be false
@@ -730,7 +816,8 @@ const mapStateToProps = state => ({
     // This is the button's mode, as opposed to the actual current state
     blocksId: state.scratchGui.timeTravel.year.toString(),
     stageSizeMode: state.scratchGui.stageSize.stageSize,
-    theme: state.scratchGui.theme.theme
+    theme: state.scratchGui.theme.theme,
+    projectTitle: state.scratchGui.projectTitle
 });
 
 export default injectIntl(connect(

@@ -81,7 +81,7 @@ const MenuItem = ({
     >
         {icon ? (
             <span className={styles.menuItemContent}>
-                <WindowGlyph kind={icon} size={14} />
+                <WindowGlyph kind={icon} size={14} strokeWidth={1.3} />
                 <span className={styles.menuItemText}>{children}</span>
             </span>
         ) : children}

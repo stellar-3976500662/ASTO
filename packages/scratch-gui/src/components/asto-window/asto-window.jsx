@@ -430,7 +430,7 @@ class AstoWindow extends React.Component {
             this.registryId = registerMinimized({
                 title,
                 icon: this.props.icon ||
-                    <WindowGlyph kind={glyphKindForTitle(title)} size={16} />,
+                    <WindowGlyph kind={glyphKindForTitle(title)} size={20} />,
                 onRestore: this.restoreFromRegistry
             });
         }
@@ -536,7 +536,7 @@ class AstoWindow extends React.Component {
                             {this.props.headerLeft}
                             <div className={styles.titleIcon}>
                                 {this.props.icon ||
-                                    <WindowGlyph kind={glyphKindForTitle(this.state.titleText)} size={16} />}
+                                    <WindowGlyph kind={glyphKindForTitle(this.state.titleText)} size={20} />}
                             </div>
                         </div>
                         <div className={styles.titleText} ref={this.titleTextRef}>

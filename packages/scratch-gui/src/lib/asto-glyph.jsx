@@ -2,10 +2,11 @@ import React from 'react';
 import PropTypes from 'prop-types';
 
 /**
- * ASTO: 全站共用的线性矢量图标。
+ * ASTO: 全站共用的粗线矢量图标。
  *
- * 弹窗标题栏、最小化标签、菜单项等都从这里取图标，保证同一语义只有一种画法，
- * 不会出现「这个菜单有图、那个菜单只有字」的割裂感。全部 currentColor。
+ * 画风对齐 ASTO 菜单里的白色粗线图标（红底白线条），弹窗标题栏、最小化标签、
+ * 菜单项等都从这里取图标，保证同一语义只有一种画法，不会和菜单栏割裂。
+ * 全部 currentColor，活动顶栏白字、非活动顶栏灰字自动适配。
  */
 
 // 按标题关键词选图标；顺序即优先级
@@ -167,7 +168,7 @@ const PATHS = {
     )
 };
 
-const WindowGlyph = ({kind, size, className}) => (
+const WindowGlyph = ({kind, size, strokeWidth, className}) => (
     <svg
         className={className}
         width={size}
@@ -175,7 +176,7 @@ const WindowGlyph = ({kind, size, className}) => (
         viewBox="0 0 16 16"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.3"
+        strokeWidth={strokeWidth}
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"
@@ -188,12 +189,14 @@ const WindowGlyph = ({kind, size, className}) => (
 WindowGlyph.propTypes = {
     className: PropTypes.string,
     kind: PropTypes.string,
-    size: PropTypes.number
+    size: PropTypes.number,
+    strokeWidth: PropTypes.number
 };
 
 WindowGlyph.defaultProps = {
     kind: 'window',
-    size: 16
+    size: 20,
+    strokeWidth: 2.1
 };
 
 export {glyphKindForTitle};

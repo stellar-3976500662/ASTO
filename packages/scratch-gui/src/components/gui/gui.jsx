@@ -22,6 +22,7 @@ import AstoMinimizedTabs from '../asto-window/asto-minimized-tabs.jsx';
 import BilupCollabModal from '../bilup-collab-modal/bilup-collab-modal.jsx';
 import AstoMusicSpectrum from '../asto-music-box/asto-music-spectrum.jsx';
 import AstoMusicBox from '../asto-music-box/asto-music-box.jsx';
+import AstoTerminal from '../asto-terminal/asto-terminal.jsx';
 import {closeAstoWindow} from '../../reducers/asto-windows';
 import MenuBar from '../menu-bar/menu-bar.jsx';
 import CostumeLibrary from '../../containers/costume-library.jsx';
@@ -598,6 +599,8 @@ const GUIComponent = props => {
                 <BilupCollabModal vm={vm} />
                 {/* ASTO: 八音盒弹窗（内嵌 rsmisic 站点，无灵动岛） */}
                 <AstoMusicBox />
+                {/* ASTO: 编辑器命令终端（含手动蓝屏） */}
+                <AstoTerminal vm={vm} />
             </Box>
         );
     }}</MediaQuery>);

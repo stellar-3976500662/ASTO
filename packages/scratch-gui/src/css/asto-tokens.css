@@ -24,15 +24,31 @@ $asto-duration-base: 220ms;
 /* 字体：中文优先微软雅黑，和 Windows 原生界面同族 */
 $asto-font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
 
-/* 弹窗内容区配色：中性灰阶 + 跟随编辑器的品牌蓝，不做花哨渐变 */
-$asto-surface: #fff;
-$asto-surface-subtle: #f7f8fa;
-$asto-border: #dfe3e8;
-$asto-border-strong: #c6ccd4;
-$asto-text: #1f2329;
-$asto-text-muted: #5c626b;
-$asto-accent-ui: var(--looks-secondary, #4c97ff);
-$asto-accent-ui-hover: #3d86ea;
+/*
+ * 弹窗内容区配色：全部由主题运行时注入的 CSS 变量驱动（见 lib/themes/guiHelpers.js）。
+ * 深浅模式切换、以及用户更换主题色时，所有弹窗同步跟随，不再出现深色界面里的白底弹窗。
+ * 这里的 fallback 仅作未注入变量时的兜底（浅色）。
+ */
+$asto-surface: var(--asto-surface, #fff);
+$asto-surface-subtle: var(--asto-surface-subtle, #f7f8fa);
+$asto-border: var(--asto-border, #dfe3e8);
+$asto-border-strong: var(--asto-border-strong, #c6ccd4);
+$asto-text: var(--asto-text, #1f2329);
+$asto-text-muted: var(--asto-text-muted, #5c626b);
+$asto-accent-ui: var(--looks-secondary, #29b6f6);
+$asto-accent-ui-hover: var(--looks-secondary-dark, #1e88e5);
+$asto-accent-faint: var(--asto-accent-faint, rgba(41, 182, 246, 0.08));
+$asto-accent-soft: var(--asto-accent-soft, rgba(41, 182, 246, 0.16));
+$asto-accent-ring: var(--asto-accent-ring, rgba(41, 182, 246, 0.2));
+$asto-hover: var(--asto-hover, rgba(0, 0, 0, 0.06));
+$asto-titlebar-inactive: var(--asto-titlebar-inactive, #f2f2f2);
+$asto-titlebar-inactive-text: var(--asto-titlebar-inactive-text, #8a8a8a);
+$asto-title-hover: var(--asto-title-hover, rgba(0, 0, 0, 0.08));
+$asto-title-active: var(--asto-title-active, rgba(0, 0, 0, 0.12));
+$asto-warning-bg: var(--asto-warning-bg, #fff8e1);
+$asto-warning-border: var(--asto-warning-border, #f0d68a);
+$asto-warning-text: var(--asto-warning-text, #6b4e00);
+$asto-danger-bg: var(--asto-danger-bg, #fff4f2);
 $asto-danger: #e5484d;
 $asto-danger-hover: #d63b40;
 $asto-success: #24a148;

@@ -23,8 +23,8 @@
     padding: 0.2rem 0.15rem;
     border: 1px solid $ui-black-transparent;
     border-radius: $asto-radius-window;
-    background-color: $ui-white;
-    color: $text-primary;
+    background-color: $asto-surface;
+    color: $asto-text;
     font-size: 0.62rem;
     font-weight: 600;
     cursor: pointer;

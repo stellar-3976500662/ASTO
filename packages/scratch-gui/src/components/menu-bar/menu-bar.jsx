@@ -102,6 +102,7 @@ import editIcon from './icon--edit.svg';
 import toolsIcon from './icon--tools.svg';
 import collabIcon from './icon--collab.svg';
 import musicboxIcon from './icon--musicbox.svg';
+import terminalIcon from './icon--terminal.svg';
 import addonsIcon from './addons.svg';
 import errorIcon from './tw-error.svg';
 import advancedIcon from './tw-advanced.svg';
@@ -231,6 +232,7 @@ class MenuBar extends React.Component {
             'handleClickDesktopSettings',
             'handleClickCollab',
             'handleClickMusicBox',
+            'handleClickTerminal',
             'handleClickRestorePoints',
             'handleClickSeeCommunity',
             'handleClickShare',
@@ -295,6 +297,11 @@ class MenuBar extends React.Component {
     handleClickMusicBox () {
         this.props.onRequestCloseTools && this.props.onRequestCloseTools();
         busEmit('music:panel', {open: true});
+    }
+    /** ASTO: 终端——打开可控制编辑器的命令终端 */
+    handleClickTerminal () {
+        this.props.onRequestCloseTools && this.props.onRequestCloseTools();
+        busEmit('terminal:open');
     }
     handleClickRestorePoints () {
         this.props.onClickRestorePoints();
@@ -989,6 +996,12 @@ class MenuBar extends React.Component {
                                         <span className={styles.toolMenuItem}>
                                             <img src={musicboxIcon} draggable={false} width={18} height={18} />
                                             <span>音乐盒</span>
+                                        </span>
+                                    </MenuItem>
+                                    <MenuItem onClick={this.handleClickTerminal} isRtl={this.props.isRtl}>
+                                        <span className={styles.toolMenuItem}>
+                                            <img src={terminalIcon} draggable={false} width={18} height={18} />
+                                            <span>终端</span>
                                         </span>
                                     </MenuItem>
                                 </MenuSection>

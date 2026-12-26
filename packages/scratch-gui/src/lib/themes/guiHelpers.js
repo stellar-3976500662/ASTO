@@ -127,6 +127,76 @@ const runThemeReveal = commit => {
 };
 
 /**
+ * ASTO: 由当前主题色生成半透明强调色，供弹窗高亮 / 焦点环使用。
+ * 渐变主题色取第一个色标，保证变量始终是合法 rgba。
+ */
+const accentRgba = (value, alpha, fallback) => {
+    const hex = String(value || '').match(/#([0-9a-f]{6}|[0-9a-f]{3})\b/i);
+    let r = 41, g = 182, b = 246;
+    if (hex) {
+        let h = hex[1];
+        if (h.length === 3) h = h.split('').map(c => c + c).join('');
+        r = parseInt(h.slice(0, 2), 16);
+        g = parseInt(h.slice(2, 4), 16);
+        b = parseInt(h.slice(4, 6), 16);
+    } else if (fallback) {
+        return fallback;
+    }
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
+/**
+ * ASTO: 把弹窗内容区与 Win10 顶栏的配色令牌同步到当前主题。
+ * 深浅模式切换 / 更换主题色时，所有弹窗一次性跟随，不再出现深色界面里的白底弹窗。
+ */
+const applyAstoWindowTokens = (doc, guiColors) => {
+    const dark = guiColors['color-scheme'] === 'dark';
+    const accent = guiColors['looks-secondary'];
+    const tokens = dark ? {
+        'asto-surface': '#1e1e1e',
+        'asto-surface-subtle': '#262626',
+        'asto-border': '#3a3a3a',
+        'asto-border-strong': '#4d4d4d',
+        'asto-text': '#eeeeee',
+        'asto-text-muted': '#a6a6a6',
+        'asto-titlebar-inactive': '#2b2b2b',
+        'asto-titlebar-inactive-text': '#9a9a9a',
+        'asto-title-hover': 'rgba(255, 255, 255, 0.09)',
+        'asto-title-active': 'rgba(255, 255, 255, 0.14)',
+        'asto-hover': 'rgba(255, 255, 255, 0.07)',
+        'asto-warning-bg': '#332a14',
+        'asto-warning-border': '#5c4a1f',
+        'asto-warning-text': '#f0d68a',
+        'asto-danger-bg': '#3a1e20',
+        'asto-accent-faint': accentRgba(accent, 0.12, 'rgba(41, 182, 246, 0.12)'),
+        'asto-accent-soft': accentRgba(accent, 0.26, 'rgba(41, 182, 246, 0.26)'),
+        'asto-accent-ring': accentRgba(accent, 0.28, 'rgba(41, 182, 246, 0.28)')
+    } : {
+        'asto-surface': '#ffffff',
+        'asto-surface-subtle': '#f7f8fa',
+        'asto-border': '#dfe3e8',
+        'asto-border-strong': '#c6ccd4',
+        'asto-text': '#1f2329',
+        'asto-text-muted': '#5c626b',
+        'asto-titlebar-inactive': '#f2f2f2',
+        'asto-titlebar-inactive-text': '#8a8a8a',
+        'asto-title-hover': 'rgba(0, 0, 0, 0.08)',
+        'asto-title-active': 'rgba(0, 0, 0, 0.12)',
+        'asto-hover': 'rgba(0, 0, 0, 0.06)',
+        'asto-warning-bg': '#fff8e1',
+        'asto-warning-border': '#f0d68a',
+        'asto-warning-text': '#6b4e00',
+        'asto-danger-bg': '#fff4f2',
+        'asto-accent-faint': accentRgba(accent, 0.08, 'rgba(41, 182, 246, 0.08)'),
+        'asto-accent-soft': accentRgba(accent, 0.16, 'rgba(41, 182, 246, 0.16)'),
+        'asto-accent-ring': accentRgba(accent, 0.2, 'rgba(41, 182, 246, 0.2)')
+    };
+    for (const [name, value] of Object.entries(tokens)) {
+        doc.style.setProperty(`--${name}`, value);
+    }
+};
+
+/**
  * @param {Theme} theme the theme
  */
 const applyGuiColors = theme => {
@@ -146,6 +216,7 @@ const applyGuiColors = theme => {
         for (const [name, value] of Object.entries(guiColors)) {
             doc.style.setProperty(`--${name}`, value);
         }
+        applyAstoWindowTokens(doc, guiColors);
 
         const blockColors = theme.getBlockColors();
         doc.style.setProperty('--editorTheme3-blockText', blockColors.text);

@@ -35,8 +35,8 @@
 }
 
 .setting.active {
-    background: rgba(76, 151, 255, 0.08);
-    border-color: rgba(76, 151, 255, 0.16);
+    background: $asto-accent-faint;
+    border-color: $asto-accent-soft;
 }
 
 .setting:hover,
@@ -86,7 +86,7 @@
 }
 
 .helpIcon:hover {
-    background-color: rgba(0, 0, 0, 0.06);
+    background-color: $asto-hover;
 }
 
 .helpIcon img {
@@ -171,16 +171,16 @@
 
 .button:active,
 .button:focus-within {
-    box-shadow: 0 0 0 3px rgba(76, 151, 255, 0.2);
+    box-shadow: 0 0 0 3px $asto-accent-ring;
 }
 
 .warning {
     padding: 0.5rem 0.75rem;
     margin: 0.375rem 0 0.25rem 1.75rem;
     border-radius: $asto-control-radius;
-    border: 1px solid #f0d68a;
-    background: #fff8e1;
-    color: #6b4e00;
+    border: 1px solid $asto-warning-border;
+    background: $asto-warning-bg;
+    color: $asto-warning-text;
     font-size: 0.8125rem;
     line-height: 1.5;
 }

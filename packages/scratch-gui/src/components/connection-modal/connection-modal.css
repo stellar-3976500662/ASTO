@@ -191,13 +191,13 @@
     padding: 5px;
     background-color: $asto-accent-ui;
     border-radius: 100%;
-    box-shadow: 0 0 0 4px rgba(76, 151, 255, 0.18);
+    box-shadow: 0 0 0 4px $asto-accent-ring;
     animation: wiggle 0.5s infinite ease-in-out alternate;
 }
 
 @keyframes pulseBlueRing {
     100% {
-        box-shadow: 0 0 0 8px rgba(76, 151, 255, 0.12);
+        box-shadow: 0 0 0 8px $asto-accent-faint;
     }
 }
 
@@ -225,7 +225,7 @@
     padding: 5px;
     background-color: $asto-accent-ui;
     border-radius: 100%;
-    box-shadow: 0 0 0 2px rgba(76, 151, 255, 0.18);
+    box-shadow: 0 0 0 2px $asto-accent-ring;
 }
 
 .peripheralTileWidgets {

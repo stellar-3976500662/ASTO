@@ -17,7 +17,7 @@
     pointer-events: auto;
     display: flex;
     flex-direction: column;
-    background-color: var(--ui-white);
+    background-color: $asto-surface;
     border: 1px solid var(--ui-black-transparent);
     border-radius: $asto-radius-window;
     box-shadow: $asto-shadow-window;
@@ -45,9 +45,9 @@
     box-sizing: border-box;
     position: relative;
     overflow: hidden;
-    background-color: #f2f2f2;
-    color: #1f2329;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    background-color: $asto-titlebar-inactive;
+    color: $asto-text;
+    border-bottom: 1px solid $asto-border;
     user-select: none;
     cursor: move;
     touch-action: none;
@@ -59,8 +59,8 @@
 }
 
 .window:not(.active) .titleBar {
-    background-color: #f2f2f2;
-    color: #8a8a8a;
+    background-color: $asto-titlebar-inactive;
+    color: $asto-titlebar-inactive-text;
 }
 
 /* 左侧：Help/Back + 20px 粗线图标 + 左对齐标题 */
@@ -134,11 +134,11 @@
 }
 
 .titleButton:hover {
-    background-color: rgba(0, 0, 0, 0.08);
+    background-color: $asto-title-hover;
 }
 
 .titleButton:active {
-    background-color: rgba(0, 0, 0, 0.12);
+    background-color: $asto-title-active;
 }
 
 .closeBtn:hover,
@@ -160,7 +160,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background-color: var(--ui-white);
+    background-color: $asto-surface;
 }
 
 /* 8 方向缩放手柄的具体几何由 JSX 内联给出 */

@@ -51,7 +51,7 @@
 .textInput:focus {
     outline: none;
     border-color: $asto-accent-ui;
-    box-shadow: 0 0 0 2px rgba(76, 151, 255, 0.18);
+    box-shadow: 0 0 0 2px $asto-accent-ring;
 }
 
 .buttonRow {

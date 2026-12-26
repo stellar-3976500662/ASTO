@@ -5,8 +5,8 @@ import {FormattedMessage} from 'react-intl';
 
 import styles from './crash-message.css';
 import reloadIcon from './reload.svg';
-import qrAsto from './qr-asto.svg';
-import qrScratch from './qr-scratch.svg';
+import qrAsto from './qr-asto.png';
+import qrScratch from './qr-scratch.png';
 
 const GROUPS = [
     {

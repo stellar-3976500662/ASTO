@@ -2,12 +2,12 @@
 @import "../../css/asto-tokens.css";
 
 /*
- * ASTO: 可拖动窗口（对齐 Bilup 的 .addon-window 做法）
+ * ASTO 可拖动窗口（对齐 Bilup.html 中 .addon-window / class h 的 createWindow）
  *
- *  - position: fixed，位置/尺寸直接写 left/top/width/height
- *  - 不设常驻 transform / will-change / isolation / CSS keyframes 动画
- *  - 打开 / 关闭 / 最小化 / 最大化 动画由 JS 临时写 inline transition，
- *    结束后立刻清空，元素回到普通 fixed 窗口，不残留合成层
+ *  - position: fixed，几何由 JS 直接写 left/top/width/height
+ *  - 根元素常驻 transition: none，不设 transform / will-change / isolation / keyframes
+ *  - 标题栏纯色背景（Bilup 也是纯色），不叠加渐变背景图
+ *  - 阴影固定不变，拖动时不切换阴影，避免软件合成器重建图层
  */
 .window {
     position: fixed;
@@ -21,11 +21,7 @@
     overflow: hidden;
     font-family: $asto-font-family;
     color: var(--ui-modal-foreground);
-}
-
-/* 拖拽/最大化过渡期间去掉大范围阴影，减轻移动时的合成负担 */
-.window.dragging {
-    box-shadow: none;
+    transition: none;
 }
 
 /* 非顶层窗口——标题栏去色，突出当前活动窗口 */
@@ -35,9 +31,8 @@
 }
 
 .window.active .titleBar {
-    /* ASTO: 顶层窗口标题栏跟随菜单栏主题色 */
+    /* ASTO: 顶层窗口标题栏跟随菜单栏主题色（纯色，不用渐变背景图） */
     background-color: $menu-bar-background;
-    background-image: $menu-bar-background-image;
     color: #fff;
 }
 
@@ -47,15 +42,19 @@
     box-shadow: none;
 }
 
-/* 标题栏 */
+/* 标题栏：与 Bilup .addon-window-header 一致，只做布局与纯色背景 */
 .titleBar {
     display: flex;
     flex-direction: row;
     align-items: center;
+    justify-content: space-between;
     flex: 0 0 auto;
-    height: 2.25rem;
-    min-height: 2.25rem;
-    padding-left: 0.6rem;
+    height: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0 0.6rem;
+    box-sizing: border-box;
+    position: relative;
+    overflow: hidden;
     background-color: var(--ui-modal-header-background);
     color: var(--ui-modal-header-foreground);
     user-select: none;
@@ -72,6 +71,8 @@
     flex: 0 0 8.25rem;
     min-width: 0;
     padding-left: 0.25rem;
+    position: relative;
+    z-index: 1;
 }
 
 .titleIcon {
@@ -100,27 +101,34 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    z-index: 1;
 }
 
 .titleButtons {
     display: flex;
     flex-direction: row;
+    align-items: center;
     align-self: stretch;
     flex: 0 0 8.25rem;
     justify-content: flex-end;
+    gap: 0.25rem;
+    position: relative;
+    z-index: 1;
+    overflow: hidden;
 }
 
 .titleButton {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 2.75rem;
-    height: 100%;
+    width: 2.5rem;
+    height: 2rem;
     border: none;
     outline: none;
     background: transparent;
     cursor: pointer;
     padding: 0;
+    border-radius: 6px;
     -webkit-app-region: no-drag;
 }
 
@@ -194,7 +202,7 @@
     transform: translate(-50%, -50%) rotate(-45deg);
 }
 
-/* 内容区：纯实色底，不透明、不隔离、不建层（Bilup 的 .addon-window-content 同样只做布局） */
+/* 内容区：纯实色底、不透明、不隔离、不建层（Bilup 的 .addon-window-content 同样只做布局） */
 .content {
     flex: 1 1 auto;
     min-height: 0;
@@ -204,24 +212,10 @@
     background-color: var(--ui-white);
 }
 
-/* 右下角缩放手柄 */
+/* 8 方向缩放手柄的具体几何在 JSX 里按 Bilup addResizeHandles 内联给出 */
 .resizeHandle {
     position: absolute;
-    right: 0;
-    bottom: 0;
-    width: 1rem;
-    height: 1rem;
-    cursor: nwse-resize;
-    z-index: 2;
-}
-
-.resizeHandle::after {
-    content: "";
-    position: absolute;
-    right: 2px;
-    bottom: 2px;
-    width: 0.5rem;
-    height: 0.5rem;
-    border-right: 2px solid var(--ui-black-transparent);
-    border-bottom: 2px solid var(--ui-black-transparent);
+    background-color: transparent;
+    z-index: 10;
+    touch-action: none;
 }

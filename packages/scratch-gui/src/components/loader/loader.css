@@ -2,6 +2,7 @@
 @import "../../css/z-index.css";
 @import "../../css/default-colors.css";
 
+/* ASTO: 加载作品界面——深色卡片 + 天蓝强调线，品牌 LOGO 与积木动画左右分栏 */
 .background {
     position: absolute;
     top: 0;
@@ -13,9 +14,9 @@
     justify-content: center;
     align-items: center;
     background-color: $menu-bar-background;
-    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-    text-align: center;
-    color: white;
+    font-family: "Segoe UI", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    text-align: left;
+    color: $text-primary;
 }
 
 .fullscreen {
@@ -25,17 +26,51 @@
     z-index: $z-index-stage-wrapper-overlay;
 }
 
+.card {
+    width: 380px;
+    max-width: calc(100% - 2rem);
+    box-sizing: border-box;
+    background-color: $ui-secondary;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 4px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    overflow: hidden;
+}
+
+.accent-bar {
+    height: 3px;
+    background-color: $looks-secondary;
+}
+
+.brand-logo {
+    display: block;
+    height: 1.5rem;
+    width: auto;
+    color: inherit;
+    opacity: 0.9;
+    margin: 1.25rem 1.5rem 0;
+}
+
+.main {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 0.75rem 1.5rem 1.5rem;
+}
+
 .block-animation {
-    width: 125px;
-    height: 150px;
-    margin: 50px auto 0px;
+    width: 68px;
+    height: 88px;
+    flex: 0 0 auto;
+    margin: 0;
 }
 
 .block-animation img {
     display: block;
     position: relative;
     height: 30%;
-    margin-top: -4px;
+    margin-top: -3px;
 }
 
 .top-block {
@@ -162,31 +197,54 @@
   }
 }
 
+.info {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
 .title {
-    font-size: 2rem;
-    font-weight: bold;
-    margin: 0.75rem 0;
+    font-size: 1.2rem;
+    font-weight: 800;
+    line-height: 1.3;
+    margin: 0 0 0.35rem;
 }
 
 .message {
-    height: 20px;
-    margin: 5px 0;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.4;
+    opacity: 0.68;
+    min-height: 1.1rem;
+    margin: 0 0 0.65rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .bar-outer {
-    width: 250px;
-    height: 8px;
-    border-radius: 8px;
-    background-color: $ui-white-transparent-default;
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background-color: $ui-tertiary;
     overflow: hidden;
     position: relative;
-    margin: auto;
 }
+
 .bar-inner {
     position: absolute;
     top: 0;
     left: 0;
     width: 0;
     height: 100%;
-    background-color: $ui-white-default;
+    background-color: $looks-secondary;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .top-block,
+    .middle-block,
+    .bottom-block {
+        animation: none;
+        opacity: 1;
+        transform: none;
+    }
 }

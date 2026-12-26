@@ -5,6 +5,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import bindAll from 'lodash.bindall';
 import styles from './loader.css';
+import AstoLogo from '../menu-bar/asto-logo.jsx';
 import {getIsLoadingWithId} from '../../reducers/project-state';
 import topBlock from './top-block.svg';
 import middleBlock from './middle-block.svg';
@@ -112,39 +113,42 @@ class LoaderComponent extends React.Component {
                     [styles.fullscreen]: this.props.isFullScreen
                 })}
             >
-                <div className={styles.container}>
-                    <div className={styles.blockAnimation}>
-                        <img
-                            className={styles.topBlock}
-                            src={topBlock}
-                            draggable={false}
-                        />
-                        <img
-                            className={styles.middleBlock}
-                            src={middleBlock}
-                            draggable={false}
-                        />
-                        <img
-                            className={styles.bottomBlock}
-                            src={bottomBlock}
-                            draggable={false}
-                        />
-                    </div>
-
-                    <div className={styles.title}>
-                        {mainMessages[this.props.messageId]}
-                    </div>
-
-                    <div
-                        className={styles.message}
-                        ref={this.messageRef}
-                    />
-
-                    <div className={styles.barOuter}>
-                        <div
-                            className={styles.barInner}
-                            ref={this.barInnerRef}
-                        />
+                <div className={styles.card}>
+                    <div className={styles.accentBar} />
+                    <AstoLogo className={styles.brandLogo} />
+                    <div className={styles.main}>
+                        <div className={styles.blockAnimation}>
+                            <img
+                                className={styles.topBlock}
+                                src={topBlock}
+                                draggable={false}
+                            />
+                            <img
+                                className={styles.middleBlock}
+                                src={middleBlock}
+                                draggable={false}
+                            />
+                            <img
+                                className={styles.bottomBlock}
+                                src={bottomBlock}
+                                draggable={false}
+                            />
+                        </div>
+                        <div className={styles.info}>
+                            <div className={styles.title}>
+                                {mainMessages[this.props.messageId]}
+                            </div>
+                            <div
+                                className={styles.message}
+                                ref={this.messageRef}
+                            />
+                            <div className={styles.barOuter}>
+                                <div
+                                    className={styles.barInner}
+                                    ref={this.barInnerRef}
+                                />
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

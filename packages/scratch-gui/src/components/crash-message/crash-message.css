@@ -2,6 +2,7 @@
 @import "../../css/units.css";
 @import "../../css/typography.css";
 
+/* ASTO: 报错界面——深色卡片 + 天蓝强调线，群信息分层排版 */
 .crash-wrapper {
     background-color: $menu-bar-background;
     width: 100%;
@@ -9,34 +10,196 @@
     display: flex;
     justify-content: center;
     align-items: center;
-}
-.body {
-    width: 50%;
-    color: white;
-    text-align: center;
+    padding: 1.5rem;
+    box-sizing: border-box;
+    font-family: "Segoe UI", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
 }
 
-/* scratch-www was overriding the colors */
-.body p, .body h2 {
+.body {
+    width: 100%;
+    max-width: 620px;
+    max-height: 94vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    color: $text-primary;
+    background-color: $ui-secondary;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 4px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    text-align: left;
+    padding: 0 1.75rem 1.5rem;
+}
+
+.accent-bar {
+    height: 3px;
+    margin: 0 -1.75rem 1.25rem;
+    background-color: $looks-secondary;
+}
+
+.head {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+.reload-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: 0 0 auto;
+    margin-top: 0.1rem;
+    filter: brightness(0) invert(1);
+    opacity: 0.9;
+}
+
+.head-text {
+    min-width: 0;
+}
+
+.header {
+    font-size: 1.35rem;
+    font-weight: 800;
+    line-height: 1.3;
+    margin: 0 0 0.35rem;
     color: inherit;
 }
 
-.reloadButton {
-    border: 1px solid $motion-primary;
-    border-radius: 0.25rem;
-    padding: 0.5rem 2rem;
-    background: white;
-    color: $motion-primary;
-    font-weight: bold;
+.description {
+    font-size: 0.85rem;
+    font-weight: 400;
+    line-height: 1.65;
+    margin: 0;
+    color: $text-primary;
+    opacity: 0.72;
+}
+
+.groups {
+    display: flex;
+    flex-direction: row;
+    gap: 1rem;
+    margin-top: 1.25rem;
+}
+
+.group-card {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1rem 0.75rem 0.85rem;
+    background-color: $ui-primary;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 3px;
+}
+
+.group-name {
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: center;
+    color: inherit;
+}
+
+.group-number {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-top: 0.3rem;
+}
+
+.group-number-label {
+    font-size: 0.72rem;
+    font-weight: 400;
+    opacity: 0.65;
+}
+
+.group-number-value {
+    font-size: 0.85rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.03em;
+    color: $looks-secondary;
+}
+
+.qr-frame {
+    width: 148px;
+    height: 148px;
+    margin: 0.85rem 0 0.7rem;
+    padding: 6px;
+    box-sizing: border-box;
+    background-color: #f7f9fb;
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.qr-image {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.group-link {
+    font-size: 0.72rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: $link-color;
+    text-decoration: none;
+    word-break: break-all;
+    text-align: center;
+}
+
+.group-link:hover {
+    text-decoration: underline;
+}
+
+.error-message {
+    margin: 1rem 0 0;
+    padding: 0.6rem 0.75rem;
+    background-color: $ui-primary;
+    border-left: 2px solid $looks-secondary;
+    border-radius: 0 2px 2px 0;
+    font-size: 0.72rem;
+    font-weight: 400;
+    line-height: 1.5;
+    font-family: Consolas, "Courier New", monospace;
+    white-space: pre-wrap;
+    word-break: break-word;
+    opacity: 0.7;
+    max-height: 6rem;
+    overflow-y: auto;
+    color: inherit;
+}
+
+.error-id {
+    font-size: 0.72rem;
+    font-weight: 400;
+    margin: 0.5rem 0 0;
+    opacity: 0.55;
+    color: inherit;
+}
+
+.reload-button {
+    display: block;
+    margin: 1.1rem auto 0;
+    padding: 0.5rem 1.75rem;
+    border: 0;
+    border-radius: 3px;
+    background: $looks-secondary;
+    color: #ffffff;
+    font-family: inherit;
+    font-weight: 600;
     font-size: 0.875rem;
     cursor: pointer;
 }
 
-.header {
-    font-size: 1.5em;
-    font-weight: bold;
+.reload-button:hover {
+    background: $looks-secondary-dark;
 }
-.error-message {
-    white-space: pre-wrap;
-    font-family: monospace;
+
+@media (max-width: 540px) {
+    .groups {
+        flex-direction: column;
+    }
 }

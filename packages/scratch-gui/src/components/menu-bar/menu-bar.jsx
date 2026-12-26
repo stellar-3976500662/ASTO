@@ -291,7 +291,7 @@ class MenuBar extends React.Component {
         this.props.onRequestCloseTools && this.props.onRequestCloseTools();
         busEmit('collab:open');
     }
-    /** ASTO: 音乐盒——展开胶囊面板 */
+    /** ASTO: 音乐盒——打开内嵌八音盒弹窗 */
     handleClickMusicBox () {
         this.props.onRequestCloseTools && this.props.onRequestCloseTools();
         busEmit('music:panel', {open: true});

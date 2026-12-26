@@ -9,7 +9,8 @@ import {
     registerMinimized,
     unregisterMinimized,
     registerActive,
-    updateActiveZ
+    updateActiveZ,
+    getLastWindowRect
 } from '../../lib/asto-window-registry';
 
 /* ASTO 菜单栏高度 32px：最大化窗口贴着菜单栏铺满工作区 */
@@ -43,21 +44,21 @@ const prefersReducedMotion = () => {
     }
 };
 
-/** Win10 系统按钮矢量图标：线条严格对齐 10x10 像素网格 */
+/** Win10 系统按钮矢量图标：12x12 画布内缩 1px，避免描边贴边被裁剪 */
 const SysGlyph = ({kind}) => (
-    <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1" shapeRendering="crispEdges">
-        {kind === 'min' && <line x1="0.5" y1="5" x2="9.5" y2="5" />}
-        {kind === 'max' && <rect x="0.5" y="0.5" width="9" height="9" />}
+    <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1" shapeRendering="crispEdges">
+        {kind === 'min' && <line x1="1" y1="6" x2="11" y2="6" />}
+        {kind === 'max' && <rect x="1" y="1" width="10" height="10" />}
         {kind === 'restore' && (
             <g>
-                <rect x="0.5" y="2.5" width="7" height="7" />
-                <path d="M2.5 2.5V0.5H9.5V7.5H7.5" />
+                <rect x="1" y="3" width="8" height="8" />
+                <path d="M3 3V1H11V9H9" />
             </g>
         )}
         {kind === 'close' && (
             <g>
-                <line x1="0.5" y1="0.5" x2="9.5" y2="9.5" />
-                <line x1="9.5" y1="0.5" x2="0.5" y2="9.5" />
+                <line x1="1" y1="1" x2="11" y2="11" />
+                <line x1="11" y1="1" x2="1" y2="11" />
             </g>
         )}
     </svg>
@@ -125,10 +126,10 @@ class AstoWindow extends React.Component {
     componentDidMount () {
         window.addEventListener('keydown', this.onKeyDown);
         if (this.props.initialX === null || this.props.initialY === null) {
-            this.center();
+            this.cascade();
         }
         this.commitRect(this.rect);
-        this.activeHandle = registerActive(this.state.z, this.onActiveChange);
+        this.activeHandle = registerActive(this.state.z, this.onActiveChange, () => ({...this.rect}));
         this.syncTitleText();
         this.animateIn();
     }
@@ -173,15 +174,23 @@ class AstoWindow extends React.Component {
         }
     }
 
-    center () {
-        const w = Math.min(this.rect.w, window.innerWidth - 40);
-        const h = Math.min(this.rect.h, window.innerHeight - 40);
-        this.commitRect({
-            x: Math.max(20, (window.innerWidth - w) / 2),
-            y: Math.max(20, (window.innerHeight - h) / 2),
-            w,
-            h
-        });
+    /** 新弹窗向右下级联偏移，避开上一个弹窗；触边回绕，始终留在视口内 */
+    cascade () {
+        const step = 30;
+        const margin = 20;
+        const top = 40; // 让开 32px 菜单栏
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const w = Math.min(this.rect.w, vw - margin * 2);
+        const h = Math.min(this.rect.h, vh - top - margin);
+        const maxX = Math.max(margin, vw - w - margin);
+        const maxY = Math.max(top, vh - h - margin);
+        const prev = getLastWindowRect();
+        let x = prev ? prev.x + step : Math.max(margin, (vw - w) / 2);
+        let y = prev ? prev.y + step : Math.max(top, (top + vh - h) / 2);
+        if (x > maxX) x = margin + ((x - margin) % Math.max(1, maxX - margin));
+        if (y > maxY) y = top + ((y - top) % Math.max(1, maxY - top));
+        this.commitRect({x, y, w, h});
     }
 
     /** 会话内屏蔽弹窗中的 iframe，避免指针被 iframe 吞掉 */

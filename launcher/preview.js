@@ -457,23 +457,22 @@ const MIME = {
 
 // ---------------------------------------------------------------- 素材中继站
 //
-// ASTO: 造型库/音效库/角色/背景里的素材默认来自 cdn.assets.scratch.mit.edu，
-// 国内直连又慢又不稳。这里借鉴 bilup 桌面版的「素材本地化 + 本地 HTTP 服务」思路，
-// 但做成按需缓存：前端把素材地址改成本地同源的 /asto-asset/<md5ext>，
-// 本地服务器先查磁盘缓存，未命中再向上游拉取并落盘，之后所有请求都是本地秒开。
+// ASTO: 造型库/舞台/音效素材统一连接 BILUP 素材库（assets.r2.bilup.org），
+// 借鉴 bilup 桌面版的「素材本地化 + 本地 HTTP 服务」思路做成按需缓存：
+// 前端把素材地址改成本地同源的 /asto-asset/<md5ext>，
+// 本地服务器先查磁盘缓存，未命中再向 BILUP 上游拉取并落盘，之后所有请求都是本地秒开。
 //
 // 上游优先级（可配置）：
-//   1) %LOCALAPPDATA%\ASTO\asset-mirrors.json —— 国内镜像/中转站地址数组
+//   1) %LOCALAPPDATA%\ASTO\asset-mirrors.json —— 自定义镜像地址数组
 //   2) 进程环境变量 ASTO_ASSET_MIRRORS —— 逗号分隔，便于临时覆盖
-//   3) 官方 CDN 兜底
-// 镜像条目支持：纯 host（自动补 /internalapi/asset/{id}/get/）或含 {id} 的完整模板。
-// 多个上游并发竞速，谁先拿到 200 用谁；全部失败再 302 回官方，交给浏览器直连兜底。
+//   3) BILUP 素材库默认上游
+// 镜像条目支持：含 {id} 的完整模板，或纯 host（自动补 BILUP 风格 /{id}）。
+// 多个上游并发竞速，谁先拿到 200 用谁；全部失败再 302 回 BILUP，交给浏览器直连兜底。
 
 const ASSET_RELAY_PREFIX = '/asto-asset/';
 const ASSET_ID_RE = /^[0-9a-f]{32}\.[a-z0-9]+$/i;
 const DEFAULT_ASSET_UPSTREAMS = [
-    'https://cdn.assets.scratch.mit.edu/internalapi/asset/{id}/get/',
-    'https://assets.scratch.mit.edu/internalapi/asset/{id}/get/'
+    'https://assets.r2.bilup.org/{id}'
 ];
 const assetInflight = new Map(); // id -> Promise，合并同一素材的并发请求
 
@@ -509,7 +508,7 @@ function readAssetUpstreams() {
         const s = String(entry).trim();
         if (!s) return null;
         if (s.indexOf('{id}') !== -1) return s;
-        return s.replace(/\/+$/, '') + '/internalapi/asset/{id}/get/';
+        return s.replace(/\/+$/, '') + '/{id}';
     }).filter(Boolean);
 }
 
@@ -612,9 +611,9 @@ function handleAssetRelay(id, req, res) {
         if (req.method === 'HEAD') { res.end(); return; }
         res.end(buf);
     }).catch(() => {
-        // 上游全挂：302 到官方 CDN，交给浏览器/系统代理兜底，避免本地缓存里留下坏文件
+        // 上游全挂：302 到 BILUP 素材库，交给浏览器/系统代理兜底，避免本地缓存里留下坏文件
         res.writeHead(302, {
-            'Location': 'https://cdn.assets.scratch.mit.edu/internalapi/asset/' + id + '/get/',
+            'Location': 'https://assets.r2.bilup.org/' + id,
             'Cache-Control': 'no-store'
         });
         res.end();

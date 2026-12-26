@@ -89,10 +89,10 @@ const broadcastActive = () => {
     });
 };
 
-/** 注册一个活跃窗口，返回 id 和注销函数 */
-const registerActive = (z, onChange) => {
+/** 注册一个活跃窗口，返回 id 和注销函数。getRect 供新弹窗做级联偏移定位。 */
+const registerActive = (z, onChange, getRect) => {
     const id = nextActiveId++;
-    activeWindows.set(id, {z, onChange});
+    activeWindows.set(id, {z, onChange, getRect});
     notifyCount();
     broadcastActive();
     return {id, unregister: () => {
@@ -116,8 +116,17 @@ const subscribeActive = listener => {
     return () => activeListeners.delete(listener);
 };
 
+/** 取最近注册的活跃窗口几何，供新弹窗向右下级联偏移，避免遮挡上一个弹窗 */
+const getLastWindowRect = () => {
+    let last = null;
+    activeWindows.forEach(w => {
+        if (w.getRect) last = w.getRect();
+    });
+    return last;
+};
+
 export {
     subscribe, registerMinimized, unregisterMinimized, restoreMinimized,
     registerActive, updateActiveZ, subscribeActive, getActiveCount,
-    subscribeActiveCount
+    subscribeActiveCount, getLastWindowRect
 };

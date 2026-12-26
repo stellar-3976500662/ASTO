@@ -23,6 +23,7 @@ import AstoCollabChat, {AstoCollabChatButton} from '../asto-collab/asto-collab-c
 import AstoCollabAisle from '../asto-collab/asto-collab-aisle.jsx';
 import AstoCollabBridge from '../asto-collab/asto-collab-bridge.jsx';
 import AstoMusicSpectrum from '../asto-music-box/asto-music-spectrum.jsx';
+import AstoMusicBox from '../asto-music-box/asto-music-box.jsx';
 import {closeAstoWindow} from '../../reducers/asto-windows';
 import MenuBar from '../menu-bar/menu-bar.jsx';
 import CostumeLibrary from '../../containers/costume-library.jsx';
@@ -601,6 +602,8 @@ const GUIComponent = props => {
                 <AstoCollabBridge />
                 <AstoCollabChat />
                 <AstoCollabAisle />
+                {/* ASTO: 八音盒弹窗（内嵌 rsmisic 站点，无灵动岛） */}
+                <AstoMusicBox />
             </Box>
         );
     }}</MediaQuery>);

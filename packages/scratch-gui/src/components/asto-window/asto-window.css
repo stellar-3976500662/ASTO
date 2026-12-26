@@ -1,7 +1,14 @@
 @import "../../css/colors.css";
 @import "../../css/asto-tokens.css";
 
-/* ASTO: Win11 风格可拖动窗口 */
+/*
+ * ASTO: 可拖动窗口（对齐 Bilup 的 .addon-window 做法）
+ *
+ *  - position: fixed，位置/尺寸直接写 left/top/width/height
+ *  - 不设常驻 transform / will-change / isolation / CSS keyframes 动画
+ *  - 打开 / 关闭 / 最小化 / 最大化 动画由 JS 临时写 inline transition，
+ *    结束后立刻清空，元素回到普通 fixed 窗口，不残留合成层
+ */
 .window {
     position: fixed;
     pointer-events: auto;
@@ -14,40 +21,17 @@
     overflow: hidden;
     font-family: $asto-font-family;
     color: var(--ui-modal-foreground);
-    transition: box-shadow 160ms ease, opacity 180ms ease, filter 180ms ease;
 }
 
-/*
- * ASTO: 窗口位置走普通 left/top 布局，刻意不用 transform / will-change。
- * 那些属性会把弹窗提升为独立合成层；在软件合成环境里，独立图层反复划过
- * WebGL 舞台时，合成器会把图层内容按错误行距重复贴到舞台区域（红白条纹花屏）。
- * 普通布局元素与舞台同处根图层，移动只触发局部重绘，与 Bilup / 原版一致。
- */
-
-/* ASTO: 最大化/还原的矩形过渡（left/top/宽高一起过渡）。拖拽时由 .dragging 关掉，保证跟手。 */
-.window.animating {
-    transition: left $asto-duration-base $asto-ease-out,
-                top $asto-duration-base $asto-ease-out,
-                width $asto-duration-base $asto-ease-out,
-                height $asto-duration-base $asto-ease-out,
-                border-radius $asto-duration-base $asto-ease-out;
-}
-
-/* ASTO: 拖拽期间去掉大范围阴影，避免移动时反复重绘压到 WebGL 舞台 */
-.window.dragging,
-.window.animating {
+/* 拖拽/最大化过渡期间去掉大范围阴影，减轻移动时的合成负担 */
+.window.dragging {
     box-shadow: none;
 }
 
-/* ASTO: 非顶层窗口——标题栏去色、内容半透明，突出当前活动窗口。
-   顶层窗口（.active）保持正常显示。切换用 180ms 淡入淡出，不回弹。 */
+/* 非顶层窗口——标题栏去色，突出当前活动窗口 */
 .window:not(.active) .titleBar {
     background-color: var(--ui-black-transparent);
     color: var(--text-primary);
-}
-
-.window:not(.active) .content {
-    opacity: 0.55;
 }
 
 .window.active .titleBar {
@@ -63,45 +47,6 @@
     box-shadow: none;
 }
 
-/* ASTO: 生命周期动画——只用 opacity，不产生 transform 合成层 */
-@keyframes astoWindowOpen {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-@keyframes astoWindowClose {
-    from { opacity: 1; }
-    to { opacity: 0; }
-}
-
-@keyframes astoWindowMinimize {
-    from { opacity: 1; }
-    to { opacity: 0; }
-}
-
-.window.opening,
-.window.restoring {
-    animation: astoWindowOpen 200ms $asto-ease-out both;
-}
-
-.window.closing {
-    animation: astoWindowClose 170ms cubic-bezier(0.4, 0, 1, 1) both;
-    pointer-events: none;
-}
-
-.window.minimizing {
-    animation: astoWindowMinimize 190ms cubic-bezier(0.4, 0, 1, 1) both;
-    pointer-events: none;
-    transform-origin: left center;
-}
-
-/* 最小化：窗口本体直接隐藏，唯一入口是左侧标签栏里的标签。
-   以前这里会缩成底部一条 titleBar，和左侧标签重复出现两套入口，
-   既割裂又容易让人以为弹窗没关掉。 */
-.window.minimized {
-    display: none;
-}
-
 /* 标题栏 */
 .titleBar {
     display: flex;
@@ -114,7 +59,8 @@
     background-color: var(--ui-modal-header-background);
     color: var(--ui-modal-header-foreground);
     user-select: none;
-    cursor: default;
+    cursor: move;
+    touch-action: none;
     border-bottom: 1px solid var(--ui-black-transparent);
 }
 
@@ -173,7 +119,7 @@
     border: none;
     outline: none;
     background: transparent;
-    cursor: default;
+    cursor: pointer;
     padding: 0;
     -webkit-app-region: no-drag;
 }
@@ -248,23 +194,15 @@
     transform: translate(-50%, -50%) rotate(-45deg);
 }
 
-/* 内容区 */
+/* 内容区：纯实色底，不透明、不隔离、不建层（Bilup 的 .addon-window-content 同样只做布局） */
 .content {
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    /* ASTO: 内容画面不透明且独立成层。
-       插件/打包器弹窗的内容是 iframe，天然拥有独立合成 surface，拖动时
-       整块贴图，不会擦伤舞台 WebGL 画布；普通弹窗过去内容透明且参与主文档
-       混合，拖动时被软件合成卷进局部损伤重绘。给内容层实底 + 绘制隔离后，
-       两者在合成器眼里行为一致。 */
     background-color: var(--ui-white);
-    isolation: isolate;
 }
-
-/* 拖动/动画期间同样不加 will-change：保持根图层绘制，避免独立图层与舞台互相干扰 */
 
 /* 右下角缩放手柄 */
 .resizeHandle {
@@ -286,16 +224,4 @@
     height: 0.5rem;
     border-right: 2px solid var(--ui-black-transparent);
     border-bottom: 2px solid var(--ui-black-transparent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .window,
-    .window.animating,
-    .window.opening,
-    .window.restoring,
-    .window.closing,
-    .window.minimizing {
-        transition: none;
-        animation: none;
-    }
 }

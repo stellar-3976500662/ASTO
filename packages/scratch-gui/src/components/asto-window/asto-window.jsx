@@ -8,23 +8,37 @@ import WindowGlyph, {glyphKindForTitle} from '../../lib/asto-glyph.jsx';
 import {
     registerMinimized,
     unregisterMinimized,
-    restoreMinimized,
     registerActive,
     updateActiveZ
 } from '../../lib/asto-window-registry';
 
 /* ASTO: 菜单栏实际高度 2rem = 32px。最大化窗口贴着它，不留缝。 */
 const MENU_BAR_HEIGHT = 32;
-const MOTION_MS = 220;
+const OPEN_MS = 200;
+const CLOSE_MS = 180;
+const MAX_MS = 250;
+
+/** 与 Bilup 的窗口系统一致：尊重系统「减少动态效果」，关掉动画时直接切状态 */
+const motionEnabled = () => {
+    try {
+        return !window.matchMedia ||
+            !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (err) {
+        return true;
+    }
+};
 
 /**
- * ASTO: Win11 风格的可拖动窗口容器。
- * 覆盖所有遮罩弹窗（库、设置、插件等），提供：
- *  - 标题栏拖动（纯 JS，避免与 Electron 无边框 drag 区冲突）
- *  - 最小化 / 最大化还原 / 关闭
- *  - 右下角拖拽缩放
- *  - Win11 风格圆角、阴影、亚克力质感
- *  - 点击窗口置顶（z-index 递增）
+ * ASTO: 可拖动窗口容器（弹窗外壳）。
+ *
+ * 实现方式对齐 Bilup 的 .addon-window：
+ *  - position: fixed，位置/尺寸直接写 element.style.left/top/width/height
+ *  - 标题栏 pointerdown + setPointerCapture 拖动，rAF 合帧直接改 style
+ *  - 打开 / 关闭 / 最小化 / 最大化 的动画都用 inline style 临时设置
+ *    transition + transform，结束后清空（不留常驻 will-change / transform / 动画类）
+ *  - 不使用 CSS keyframes、isolation、常驻合成层
+ * 功能与之前保持一致：拖动、右下角缩放、最小化到左侧标签、最大化/还原、
+ * 关闭、点击置顶、Esc 关闭、双击最大化、点击标题栏恢复。
  */
 class AstoWindow extends React.Component {
     constructor (props) {
@@ -37,10 +51,6 @@ class AstoWindow extends React.Component {
             minimized: false,
             maximized: false,
             prevRect: null,
-            closing: false,
-            minimizing: false,
-            restoring: false,
-            animating: false,
             active: true,
             z: AstoWindow.topZ++,
             // 标题是 React 节点（FormattedMessage 等）时，渲染后回读文本，
@@ -51,15 +61,15 @@ class AstoWindow extends React.Component {
         this.currentX = typeof props.initialX === 'number' ? props.initialX : 0;
         this.currentY = typeof props.initialY === 'number' ? props.initialY : 0;
         this.openTimer = null;
-        this.motionRaf = null;
-        this.motionTimer = null;
         this.closeTimer = null;
         this.minTimer = null;
+        this.maxTimer = null;
         this.drag = null;
         this.resize = null;
+        this.closing = false;
         this.windowRef = React.createRef();
         this.titleTextRef = React.createRef();
-        // ASTO: 拖拽期间用 rAF 合帧并直接改 DOM 样式，保证跟手且不重新渲染整个弹窗内容。
+        // 拖拽/缩放期间用 rAF 合帧并直接改 DOM 样式，保证跟手且不重渲染弹窗内容。
         this.pendingRect = null;
         this.lastRect = null;
         this.rafId = null;
@@ -67,7 +77,6 @@ class AstoWindow extends React.Component {
         this.setIframesInteractive = this.setIframesInteractive.bind(this);
 
         this.onTitlePointerDown = this.onTitlePointerDown.bind(this);
-        this.onTitleClick = this.onTitleClick.bind(this);
         this.onResizePointerDown = this.onResizePointerDown.bind(this);
         this.onPointerMove = this.onPointerMove.bind(this);
         this.onPointerUp = this.onPointerUp.bind(this);
@@ -79,8 +88,6 @@ class AstoWindow extends React.Component {
         this.restoreFromRegistry = this.restoreFromRegistry.bind(this);
         this.restoreInternal = this.restoreInternal.bind(this);
         this.onActiveChange = this.onActiveChange.bind(this);
-        this.setDragging = this.setDragging.bind(this);
-        this.runMotion = this.runMotion.bind(this);
     }
 
     componentDidMount () {
@@ -92,18 +99,9 @@ class AstoWindow extends React.Component {
         if (this.props.initialX === null || this.props.initialY === null) {
             this.center();
         }
-        // ASTO: 入场动画。用 scale/opacity，不碰定位。
-        const el = this.windowRef.current;
-        if (el) {
-            el.classList.add(styles.opening);
-            this.openTimer = setTimeout(() => {
-                if (this.windowRef.current) this.windowRef.current.classList.remove(styles.opening);
-                this.openTimer = null;
-            }, MOTION_MS);
-        }
-        // ASTO: 注册到活跃窗口表，用于判断顶层/非顶层视觉。
         this.activeHandle = registerActive(this.state.z, this.onActiveChange);
         this.syncTitleText();
+        this.playOpen();
     }
 
     componentDidUpdate () {
@@ -129,10 +127,13 @@ class AstoWindow extends React.Component {
         window.removeEventListener('pointercancel', this.onPointerUp);
         window.removeEventListener('keydown', this.onKeyDown);
         if (this.rafId !== null) cancelAnimationFrame(this.rafId);
-        if (this.motionRaf !== null) cancelAnimationFrame(this.motionRaf);
-        [this.openTimer, this.motionTimer, this.closeTimer, this.minTimer].forEach(timer => {
+        [this.openTimer, this.closeTimer, this.minTimer, this.maxTimer].forEach(timer => {
             if (timer !== null) clearTimeout(timer);
         });
+        this.openTimer = null;
+        this.closeTimer = null;
+        this.minTimer = null;
+        this.maxTimer = null;
         this.setIframesInteractive(true);
         if (this.registryId !== null) {
             unregisterMinimized(this.registryId);
@@ -155,7 +156,7 @@ class AstoWindow extends React.Component {
     }
 
     /**
-     * ASTO: 拖拽期间把弹窗内的 iframe 设为 pointer-events:none。
+     * 拖拽期间把弹窗内的 iframe 设为 pointer-events:none。
      * 否则鼠标滑过 iframe（打包器/插件等）时 pointermove 会被 iframe 吞掉，
      * 导致窗口跟不上鼠标。松手后恢复。
      */
@@ -168,53 +169,119 @@ class AstoWindow extends React.Component {
         }
     }
 
-
-    /** 拖拽期间关掉大阴影，避免移动时重复绘制阴影 */
-    setDragging (on) {
+    /** 清理 JS 临时挂上的动画样式（对应 Bilup 的 _finish*Animation） */
+    clearMotionStyle () {
         const el = this.windowRef.current;
         if (!el) return;
-        el.classList.toggle(styles.dragging, !!on);
+        el.style.transition = 'none';
+        el.style.willChange = '';
+        el.style.transform = '';
+        el.style.transformOrigin = '';
+        el.style.opacity = '';
+        el.style.pointerEvents = '';
+        el.style.transition = '';
     }
 
-    /**
-     * 最大化/还原时给矩形变化加过渡；拖拽时不会用到，保持跟手。
-     *
-     * animating 必须由 React state 渲染进 className：以前用 classList.add 手动挂类，
-     * 随后的 setState 改变 maximized 时 React 会全量重写 className，把 animating 冲掉，
-     * 于是 CSS transition 从未生效，表现为「最大化直接跳过去、没有动画」。
-     * 分两帧：先挂过渡类并强制回流让浏览器记住旧矩形，再提交新矩形。
-     */
-    runMotion (update) {
-        if (this.motionTimer !== null) clearTimeout(this.motionTimer);
-        if (this.motionRaf !== null) cancelAnimationFrame(this.motionRaf);
-        this.setState({animating: true}, () => {
-            const el = this.windowRef.current;
-            if (el) void el.offsetWidth;
-            this.motionRaf = requestAnimationFrame(() => {
-                this.motionRaf = null;
-                this.setState(update, () => {
-                    this.motionTimer = setTimeout(() => {
-                        this.setState({animating: false});
-                        this.motionTimer = null;
-                    }, MOTION_MS);
-                });
-            });
-        });
+    /** 入场动画：opacity 0 → 1、scale 0.92 → 1，结束后清掉 inline 动画样式 */
+    playOpen () {
+        const el = this.windowRef.current;
+        if (!el || !motionEnabled()) return;
+        if (this.openTimer !== null) clearTimeout(this.openTimer);
+        el.style.transition = 'none';
+        el.style.willChange = 'transform, opacity';
+        el.style.opacity = '0';
+        el.style.transform = 'scale(0.92)';
+        void el.offsetHeight;
+        el.style.transition = `opacity ${OPEN_MS}ms ease-out, transform ${OPEN_MS}ms ease-out`;
+        el.style.opacity = '1';
+        el.style.transform = 'scale(1)';
+        this.openTimer = setTimeout(() => {
+            this.openTimer = null;
+            this.clearMotionStyle();
+        }, OPEN_MS + 20);
+    }
+
+    /** 关闭动画：结束后再通知上层卸载 */
+    playClose (done) {
+        const el = this.windowRef.current;
+        if (!el || !motionEnabled()) {
+            done();
+            return;
+        }
+        el.style.pointerEvents = 'none';
+        el.style.transition = 'none';
+        void el.offsetHeight;
+        el.style.willChange = 'transform, opacity';
+        el.style.transition = `opacity ${CLOSE_MS}ms ease-in, transform ${CLOSE_MS}ms ease-in`;
+        void el.offsetHeight;
+        el.style.opacity = '0';
+        el.style.transform = 'scale(0.92)';
+        this.closeTimer = setTimeout(() => {
+            this.closeTimer = null;
+            done();
+        }, CLOSE_MS + 20);
+    }
+
+    /** 最小化动画：缩一下淡出，再真正隐藏进左侧标签栏 */
+    playMinimize (done) {
+        const el = this.windowRef.current;
+        if (!el || !motionEnabled()) {
+            done();
+            return;
+        }
+        el.style.pointerEvents = 'none';
+        el.style.transition = 'none';
+        void el.offsetHeight;
+        el.style.willChange = 'transform, opacity';
+        el.style.transformOrigin = 'left center';
+        el.style.transition = `opacity ${CLOSE_MS}ms ease-in, transform ${CLOSE_MS}ms ease-in`;
+        void el.offsetHeight;
+        el.style.opacity = '0';
+        el.style.transform = 'scale(0.8)';
+        this.minTimer = setTimeout(() => {
+            this.minTimer = null;
+            done();
+        }, CLOSE_MS + 10);
+    }
+
+    /** 最大化/还原的 FLIP 动画（与 Bilup 相同）：先跳到目标矩形，再用 transform 拉回原位过渡 */
+    playRectMotion (from, to) {
+        const el = this.windowRef.current;
+        if (!el || !motionEnabled()) return;
+        if (this.maxTimer !== null) clearTimeout(this.maxTimer);
+        const dx = from.x - to.x;
+        const dy = from.y - to.y;
+        const sx = from.w / to.w;
+        const sy = from.h / to.h;
+        el.style.left = `${to.x}px`;
+        el.style.top = `${to.y}px`;
+        el.style.width = `${to.w}px`;
+        el.style.height = `${to.h}px`;
+        el.style.transformOrigin = '0 0';
+        el.style.willChange = 'transform';
+        el.style.transition = 'none';
+        el.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+        void el.offsetHeight;
+        el.style.transition = `transform ${MAX_MS}ms cubic-bezier(0.25, 0.8, 0.25, 1)`;
+        el.style.transform = 'translate(0, 0) scale(1, 1)';
+        this.maxTimer = setTimeout(() => {
+            this.maxTimer = null;
+            this.clearMotionStyle();
+        }, MAX_MS + 20);
     }
 
     /** 把计算好的矩形直接写到 DOM，避免每帧 setState 造成整棵子树重渲染 */
     applyRect (rect) {
         const el = this.windowRef.current;
         if (!el) return;
-        if ('x' in rect) this.currentX = rect.x;
-        if ('y' in rect) this.currentY = rect.y;
-        // ASTO: 用普通 left/top 布局位移，不用 transform。
-        // transform / will-change 会把弹窗提升为独立合成层；在软件合成环境下，
-        // 独立图层反复划过 WebGL 舞台会让合成器把图层内容按错误行距重复贴进
-        // 舞台区域（红白条纹花屏）。普通布局元素与舞台同处根图层，移动时
-        // 只触发局部重绘，与 Bilup / 原版弹窗的合成方式一致。
-        el.style.left = `${this.currentX}px`;
-        el.style.top = `${this.currentY}px`;
+        if ('x' in rect) {
+            this.currentX = rect.x;
+            el.style.left = `${rect.x}px`;
+        }
+        if ('y' in rect) {
+            this.currentY = rect.y;
+            el.style.top = `${rect.y}px`;
+        }
         if ('w' in rect) el.style.width = `${rect.w}px`;
         if ('h' in rect) el.style.height = `${rect.h}px`;
     }
@@ -250,6 +317,7 @@ class AstoWindow extends React.Component {
     }
 
     handleFocus () {
+        if (this.closing) return;
         const z = AstoWindow.topZ++;
         this.setState({z});
         if (this.activeHandle) updateActiveZ(this.activeHandle.id, z);
@@ -265,23 +333,17 @@ class AstoWindow extends React.Component {
             return;
         }
         if (this.state.maximized) return;
-        // ASTO: 在标题栏上锁定指针，后续 move/up 一定回到本元素，不会被 iframe 吞掉。
+        // 锁定指针，后续 move/up 一定回到本元素，不会被 iframe 吞掉。
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* 老浏览器忽略 */ }
         this.setIframesInteractive(false);
-        this.setDragging(true);
+        const el = this.windowRef.current;
+        if (el) el.classList.add(styles.dragging);
         this.drag = {
             pointerId: e.pointerId,
-            startX: e.clientX,
-            startY: e.clientY,
-            originX: this.state.x,
-            originY: this.state.y
+            offsetX: e.clientX - this.currentX,
+            offsetY: e.clientY - this.currentY
         };
         e.preventDefault();
-    }
-
-    onTitleClick (e) {
-        // 双击最大化逻辑已在 onDoubleClick；此处仅避免最小化恢复后误触
-        if (this.state.minimized) this.restoreInternal();
     }
 
     onResizePointerDown (e) {
@@ -289,7 +351,8 @@ class AstoWindow extends React.Component {
         this.handleFocus();
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* 老浏览器忽略 */ }
         this.setIframesInteractive(false);
-        this.setDragging(true);
+        const el = this.windowRef.current;
+        if (el) el.classList.add(styles.dragging);
         this.resize = {
             pointerId: e.pointerId,
             startX: e.clientX,
@@ -303,13 +366,11 @@ class AstoWindow extends React.Component {
 
     onPointerMove (e) {
         if (this.drag && e.pointerId === this.drag.pointerId) {
-            const dx = e.clientX - this.drag.startX;
-            const dy = e.clientY - this.drag.startY;
             const maxX = window.innerWidth - 80;
             const maxY = window.innerHeight - 40;
             this.scheduleRect({
-                x: Math.min(maxX, Math.max(0, this.drag.originX + dx)),
-                y: Math.min(maxY, Math.max(0, this.drag.originY + dy))
+                x: Math.min(maxX, Math.max(0, e.clientX - this.drag.offsetX)),
+                y: Math.min(maxY, Math.max(0, e.clientY - this.drag.offsetY))
             });
         } else if (this.resize && e.pointerId === this.resize.pointerId) {
             const dx = e.clientX - this.resize.startX;
@@ -337,7 +398,8 @@ class AstoWindow extends React.Component {
             this.applyRect(finalRect);
             this.setState(finalRect);
         }
-        this.setDragging(false);
+        const el = this.windowRef.current;
+        if (el) el.classList.remove(styles.dragging);
         this.pendingRect = null;
         this.lastRect = null;
 
@@ -365,12 +427,9 @@ class AstoWindow extends React.Component {
                 onRestore: this.restoreFromRegistry
             });
         }
-        this.setState({minimizing: true});
-        if (this.minTimer !== null) clearTimeout(this.minTimer);
-        this.minTimer = setTimeout(() => {
-            this.setState({minimized: true, minimizing: false});
-            this.minTimer = null;
-        }, 190);
+        this.playMinimize(() => {
+            this.setState({minimized: true});
+        });
         if (this.props.onMinimize) this.props.onMinimize();
     }
 
@@ -380,57 +439,49 @@ class AstoWindow extends React.Component {
             unregisterMinimized(this.registryId);
             this.registryId = null;
         }
-        this.setState({minimized: false, restoring: true});
-        if (this.openTimer !== null) clearTimeout(this.openTimer);
-        this.openTimer = setTimeout(() => {
-            this.setState({restoring: false});
-            this.openTimer = null;
-        }, MOTION_MS);
+        if (!this.state.minimized) return;
+        this.setState({minimized: false}, () => {
+            this.playOpen();
+        });
     }
 
     handleMaximize () {
-        this.runMotion(oldState => {
-            if (oldState.maximized) {
-                const rect = oldState.prevRect || {
-                    x: oldState.x, y: oldState.y, w: oldState.w, h: oldState.h
-                };
-                this.currentX = rect.x;
-                this.currentY = rect.y;
-                return {
-                    maximized: false,
-                    x: rect.x,
-                    y: rect.y,
-                    w: rect.w,
-                    h: rect.h,
-                    prevRect: null
-                };
-            }
+        const from = {x: this.currentX, y: this.currentY, w: this.state.w, h: this.state.h};
+        let to;
+        let prevRect;
+        if (this.state.maximized) {
+            const r = this.state.prevRect || from;
+            to = {x: r.x, y: r.y, w: r.w, h: r.h};
+            prevRect = null;
+        } else {
             // 最大化时只避开菜单栏（实际 32px），贴着工作区顶部铺满
-            this.currentX = 0;
-            this.currentY = MENU_BAR_HEIGHT;
-            return {
-                maximized: true,
-                prevRect: {x: oldState.x, y: oldState.y, w: oldState.w, h: oldState.h},
-                x: 0,
-                y: MENU_BAR_HEIGHT,
-                w: window.innerWidth,
-                h: window.innerHeight - MENU_BAR_HEIGHT
-            };
+            to = {x: 0, y: MENU_BAR_HEIGHT, w: window.innerWidth, h: window.innerHeight - MENU_BAR_HEIGHT};
+            prevRect = from;
+        }
+        this.currentX = to.x;
+        this.currentY = to.y;
+        this.setState({
+            maximized: !this.state.maximized,
+            prevRect,
+            x: to.x,
+            y: to.y,
+            w: to.w,
+            h: to.h
+        }, () => {
+            this.playRectMotion(from, to);
         });
     }
 
     handleClose () {
-        if (this.state.closing) return;
+        if (this.closing) return;
+        this.closing = true;
         if (this.registryId !== null) {
             unregisterMinimized(this.registryId);
             this.registryId = null;
         }
-        this.setState({closing: true});
-        if (this.closeTimer !== null) clearTimeout(this.closeTimer);
-        this.closeTimer = setTimeout(() => {
+        this.playClose(() => {
             if (this.props.onRequestClose) this.props.onRequestClose();
-            this.closeTimer = null;
-        }, 170);
+        });
     }
 
     restore () {
@@ -438,11 +489,10 @@ class AstoWindow extends React.Component {
     }
 
     render () {
-        const {x, y, w, h, minimized, maximized, closing, minimizing, restoring, animating, active, z} = this.state;
-        // ASTO: 最小化动画结束后窗口完全隐藏，收进左侧标签栏
+        const {x, y, w, h, minimized, maximized, active, z} = this.state;
+        // 最小化后窗口完全隐藏，唯一入口是左侧标签栏里的标签
         if (minimized) return null;
-        // ASTO: 位置走 left/top 普通布局（不做合成层），最大化/还原时对
-        // left/top 与宽高一起做过渡动画。
+        // 位置/尺寸走普通 fixed 布局（left/top/width/height），不使用 transform 定位
         const style = {
             left: x || 0,
             top: y || 0,
@@ -451,19 +501,13 @@ class AstoWindow extends React.Component {
             zIndex: z
         };
 
-        // ASTO: 用 Portal 渲染到 body，脱离 GUI 组件树的 stacking context。
-        // 否则舞台的 WebGL canvas 独立合成层会盖住弹窗（图层 bug）。
-        // 注意：不要包一层全屏 fixed overlay——它会覆盖舞台 WebGL canvas，
-        // 触发 GPU 合成冲突，导致舞台渲染撕裂/变黑。窗口自身 fixed 定位即可。
+        // 用 Portal 渲染到 body，脱离 GUI 组件树的 stacking context。
+        // 注意：不要包一层全屏 fixed overlay——窗口自身 fixed 定位即可。
         return ReactDOM.createPortal(
                 <div
                     className={classNames(styles.window, {
                         [styles.active]: active,
-                        [styles.maximized]: maximized,
-                        [styles.closing]: closing,
-                        [styles.minimizing]: minimizing,
-                        [styles.restoring]: restoring,
-                        [styles.animating]: animating
+                        [styles.maximized]: maximized
                     })}
                     ref={this.windowRef}
                     style={style}

@@ -154,7 +154,7 @@ class BilupCollabModal extends React.Component {
             this.tryAttachToWorkspace();
         });
         this._onDisconnected = this._wrap(() => {
-            this.setState({connectionStep: 'join', isConnecting: false, connectedUsers: [], pendingRequests: []});
+            this.setState({connectionStep: 'join', isConnecting: false, connectedUsers: [], pendingRequests: [], userActivity: {}});
             this._autoJoinKey = null;
         });
         this._onConnectionFailed = this._wrap(({error}) => {
@@ -174,7 +174,11 @@ class BilupCollabModal extends React.Component {
             this.setState({roomPrivacy: privacy});
         });
         this._onReattach = this._wrap(() => this.tryAttachToWorkspace());
-        this._onPresenceEditing = this._wrap(() => this.forceUpdate());
+        this._onPresenceEditing = this._wrap(({userId, activity}) => {
+            this.setState(prev => ({
+                userActivity: Object.assign({}, prev.userActivity, {[userId]: activity})
+            }));
+        });
         this._onSyncStatus = this._wrap(() => { /* Bilup 内核负责快照与 OP 同步，状态由内部处理 */ });
         this._onReconnecting = this._wrap(() => this.setState({isConnecting: true}));
         this._onFatal = this._wrap(({error}) => {

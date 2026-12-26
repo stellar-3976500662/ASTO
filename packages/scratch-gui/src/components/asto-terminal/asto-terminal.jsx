@@ -2,8 +2,12 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import {connect} from 'react-redux';
 import bindAll from 'lodash.bindall';
+import {Terminal} from '@xterm/xterm';
+import {FitAddon} from '@xterm/addon-fit';
+import '@xterm/xterm/css/xterm.css';
 
 import AstoWindow from '../asto-window/asto-window.jsx';
+import CrashMessage from '../crash-message/crash-message.jsx';
 import {on, emit as busEmit} from '../../lib/asto-tools-bus';
 import {ASTO_COLORS} from '../../lib/themes/accent/astoColors';
 import {GUI_DARK, GUI_LIGHT} from '../../lib/themes';
@@ -12,8 +16,30 @@ import {setTheme} from '../../reducers/theme';
 import {setCustomStageSize} from '../../reducers/custom-stage-size';
 import styles from './asto-terminal.css';
 
+/** 与 Bilup 终端一致：从主题 CSS 变量解析颜色，并用 canvas 校验合法性 */
+const canvasColor = (value, fallback) => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.fillStyle = fallback;
+    ctx.fillStyle = String(value || '').trim() || fallback;
+    return ctx.fillStyle;
+};
+
+const termTheme = () => {
+    const css = getComputedStyle(document.documentElement);
+    const bg = canvasColor(css.getPropertyValue('--ui-white'), '#111111');
+    const fg = canvasColor(css.getPropertyValue('--text-primary'), '#eeeeee');
+    const sel = canvasColor(css.getPropertyValue('--ui-black-transparent'), '#ffffff26');
+    return {
+        background: bg,
+        foreground: fg,
+        cursor: fg,
+        cursorAccent: bg,
+        selectionBackground: sel
+    };
+};
+
 const HELP_LINES = [
-    '可用命令：',
+    'ASTO 终端命令：',
     '  help                     显示本帮助',
     '  clear / cls              清空终端',
     '  status                   查看编辑器状态',
@@ -24,126 +50,76 @@ const HELP_LINES = [
     '  stage <宽> <高>          设置自定义舞台尺寸',
     '  fullscreen               切换全屏',
     '  targets                  列出舞台与角色',
-    '  bsod / bluescreen / 蓝屏  手动蓝屏',
+    '  bsod / bluescreen / 蓝屏  进入报错界面',
     '  vm <表达式>              求值 JS 表达式，如 vm vm.runtime.targets.length',
     '  reload                   重载编辑器',
     '  close / exit             关闭终端'
 ];
 
-/** 经典蓝屏覆盖层：仅用于演示/手动触发，按任意键或点击即可退出，不锁死编辑器 */
-class AstoBsodOverlay extends React.Component {
-    constructor (props) {
-        super(props);
-        bindAll(this, ['handleDismiss', 'handleKeyDown']);
-    }
-
-    componentDidMount () {
-        window.addEventListener('keydown', this.handleKeyDown);
-    }
-
-    componentWillUnmount () {
-        window.removeEventListener('keydown', this.handleKeyDown);
-    }
-
-    handleKeyDown () {
-        this.props.onDismiss();
-    }
-
-    handleDismiss () {
-        this.props.onDismiss();
-    }
-
-    render () {
-        return (
-            <div
-                className={styles.bsod}
-                onClick={this.handleDismiss}
-                role="button"
-                tabIndex={0}
-            >
-                <div className={styles.bsodInner}>
-                    <div className={styles.bsodFace}>:(</div>
-                    <div className={styles.bsodTitle}>你的编辑器遇到了一个问题</div>
-                    <div className={styles.bsodText}>
-                        这是由 ASTO 终端手动触发的蓝屏演示。<br />
-                        按任意键或点击屏幕任意位置返回编辑器。
-                    </div>
-                    <div className={styles.bsodTech}>
-                        <div>STOP: 0x000000ASTO (MANUAL_BLUE_SCREEN)</div>
-                        <div>主题: {this.props.accentName} · 模式: {this.props.gui === GUI_DARK ? '深色' : '浅色'}</div>
-                        <div>正在收集错误信息… 不需要，点一下就回来了。</div>
-                    </div>
-                    <button
-                        className={styles.bsodBack}
-                        type="button"
-                    >
-                        返回编辑器
-                    </button>
-                </div>
-            </div>
-        );
-    }
-}
-
-AstoBsodOverlay.propTypes = {
-    accentName: PropTypes.string,
-    gui: PropTypes.string,
-    onDismiss: PropTypes.func
-};
-
+/**
+ * ASTO 终端 —— UI 与交互照搬 Bilup Fractch Terminal（xterm.js + FitAddon + 主题跟随），
+ * 命令集为 ASTO 自研，用来直接控制编辑器。
+ */
 class AstoTerminal extends React.Component {
     constructor (props) {
         super(props);
         bindAll(this, [
             'handleOpen',
             'handleClose',
-            'handleInputChange',
-            'handleKeyDown',
-            'handleSubmit',
-            'handleDismissBsod',
-            'append'
+            'handleDismissCrash',
+            'mountTerminal',
+            'disposeTerminal',
+            'prompt',
+            'write',
+            'redrawLine',
+            'runCommand',
+            'exec'
         ]);
-        this.state = {
-            open: false,
-            bsod: false,
-            input: '',
-            history: [],
-            historyIndex: -1,
-            lines: [{kind: 'sys', text: 'ASTO 终端 v1.0 — 输入 help 查看可用命令'}]
-        };
-        this.lineId = 0;
-        this.outputRef = null;
-        this.inputRef = null;
+        this.state = {open: false, crash: false};
+        this.term = null;
+        this.fitAddon = null;
+        this.resizeObserver = null;
+        this.busy = false;
+        this.line = '';
+        this.cursor = 0;
+        this.history = [];
+        this.historyIndex = 0;
+        this.dataSub = null;
     }
 
     componentDidMount () {
         this.unsubOpen = on('terminal:open', this.handleOpen);
-        this.unsubBsod = on('terminal:bsod', () => this.setState({bsod: true}));
+        this.unsubBsod = on('terminal:bsod', () => this.showCrash());
+    }
+
+    componentDidUpdate (prevProps) {
+        if (this.term && prevProps.theme !== this.props.theme) {
+            this.term.options.theme = termTheme();
+        }
     }
 
     componentWillUnmount () {
         if (this.unsubOpen) this.unsubOpen();
         if (this.unsubBsod) this.unsubBsod();
+        this.disposeTerminal();
     }
 
-    componentDidUpdate () {
-        if (this.outputRef) {
-            this.outputRef.scrollTop = this.outputRef.scrollHeight;
-        }
+    showCrash () {
+        this.setState({crash: true});
+        busEmit('terminal:bsod-shown');
     }
 
-    append (kind, text) {
-        const lines = String(text).split('\n').map(line => ({
-            id: ++this.lineId,
-            kind,
-            text: line
-        }));
-        this.setState(state => ({lines: state.lines.concat(lines).slice(-400)}));
+    handleDismissCrash () {
+        this.setState({crash: false});
+        busEmit('terminal:bsod-closed');
     }
 
     handleOpen () {
         this.setState({open: true}, () => {
-            if (this.inputRef) this.inputRef.focus();
+            if (this.term) {
+                this.fitAddon && this.fitAddon.fit();
+                this.term.focus();
+            }
         });
     }
 
@@ -152,42 +128,145 @@ class AstoTerminal extends React.Component {
         busEmit('terminal:closed');
     }
 
-    handleDismissBsod () {
-        this.setState({bsod: false});
-        busEmit('terminal:bsod-closed');
-    }
-
-    handleInputChange (e) {
-        this.setState({input: e.target.value});
-    }
-
-    handleKeyDown (e) {
-        const {history, historyIndex} = this.state;
-        if (e.key === 'ArrowUp' && history.length) {
-            e.preventDefault();
-            const next = Math.min(historyIndex + 1, history.length - 1);
-            this.setState({historyIndex: next, input: history[history.length - 1 - next]});
-        } else if (e.key === 'ArrowDown' && history.length) {
-            e.preventDefault();
-            const next = Math.max(historyIndex - 1, -1);
-            this.setState({
-                historyIndex: next,
-                input: next < 0 ? '' : history[history.length - 1 - next]
-            });
+    mountTerminal (container) {
+        if (!container) {
+            this.disposeTerminal();
+            return;
         }
+        this.disposeTerminal();
+        const term = new Terminal({
+            convertEol: true,
+            cursorBlink: true,
+            fontFamily: '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace',
+            fontSize: 12,
+            lineHeight: 1,
+            theme: termTheme()
+        });
+        const fit = new FitAddon();
+        term.loadAddon(fit);
+        term.open(container);
+        this.term = term;
+        this.fitAddon = fit;
+        try {
+            fit.fit();
+        } catch (e) { /* 容器尚未完成布局时忽略 */ }
+
+        this.resizeObserver = new ResizeObserver(() => {
+            try {
+                fit.fit();
+            } catch (e) { /* ignore */ }
+        });
+        this.resizeObserver.observe(container);
+
+        this.write('ASTO Terminal — 输入 help 查看命令，输入 bsod 进入报错界面', '36');
+        this.write('');
+        this.prompt();
+
+        this.dataSub = term.onData(data => {
+            if (this.busy) return;
+            if (data === '\r') {
+                this.runCommand();
+            } else if (data === '\x7f') {
+                if (this.cursor > 0) {
+                    this.line = this.line.slice(0, this.cursor - 1) + this.line.slice(this.cursor);
+                    this.cursor -= 1;
+                    this.redrawLine();
+                }
+            } else if (data === '\x03') {
+                this.line = '';
+                this.cursor = 0;
+                this.term.write('^C\r\n');
+                this.prompt();
+            } else if (data === '\x1b[D') {
+                if (this.cursor > 0) {
+                    this.cursor -= 1;
+                    this.term.write('\x1b[D');
+                }
+            } else if (data === '\x1b[C') {
+                if (this.cursor < this.line.length) {
+                    this.cursor += 1;
+                    this.term.write('\x1b[C');
+                }
+            } else if (data === '\x1b[A') {
+                if (this.historyIndex > 0) {
+                    this.historyIndex -= 1;
+                    this.redrawLine(this.history[this.historyIndex]);
+                }
+            } else if (data === '\x1b[B') {
+                if (this.historyIndex < this.history.length - 1) {
+                    this.historyIndex += 1;
+                    this.redrawLine(this.history[this.historyIndex]);
+                } else if (this.historyIndex === this.history.length - 1) {
+                    this.historyIndex = this.history.length;
+                    this.redrawLine('');
+                }
+            } else if (data >= ' ' && !data.startsWith('\x1b')) {
+                this.line = this.line.slice(0, this.cursor) + data + this.line.slice(this.cursor);
+                this.cursor += data.length;
+                this.redrawLine();
+            }
+        });
+        term.focus();
     }
 
-    handleSubmit (e) {
-        if (e) e.preventDefault();
-        const raw = this.state.input.trim();
-        if (!raw) return;
-        this.append('cmd', '> ' + raw);
-        this.setState(state => ({
-            input: '',
-            historyIndex: -1,
-            history: state.history.concat(raw).slice(-100)
-        }));
-        this.exec(raw);
+    disposeTerminal () {
+        if (this.dataSub) {
+            this.dataSub.dispose();
+            this.dataSub = null;
+        }
+        if (this.resizeObserver) {
+            this.resizeObserver.disconnect();
+            this.resizeObserver = null;
+        }
+        if (this.term) {
+            try {
+                this.term.dispose();
+            } catch (e) { /* ignore */ }
+            this.term = null;
+        }
+        this.fitAddon = null;
+    }
+
+    /** 彩色输出，颜色码与 Bilup 终端一致使用 ANSI 转义 */
+    write (text, color) {
+        if (!this.term) return;
+        const body = String(text).replace(/\r?\n/g, '\r\n');
+        this.term.write(color ? `\x1b[${color}m${body}\x1b[0m` : body);
+    }
+
+    prompt () {
+        if (!this.term) return;
+        this.term.write('\x1b[36mAsto\x1b[0m $ ');
+    }
+
+    redrawLine (next) {
+        if (!this.term) return;
+        if (typeof next === 'string') {
+            this.line = next;
+            this.cursor = next.length;
+        }
+        this.term.write('\r\x1b[2K\x1b[36mAsto\x1b[0m $ ' + this.line);
+        const back = this.line.length - this.cursor;
+        if (back > 0) this.term.write(`\x1b[${back}D`);
+    }
+
+    runCommand () {
+        const raw = this.line.trim();
+        this.line = '';
+        this.cursor = 0;
+        this.term.write('\r\n');
+        if (raw) {
+            this.history.push(raw);
+            this.historyIndex = this.history.length;
+        }
+        this.busy = true;
+        try {
+            this.exec(raw);
+        } catch (e) {
+            this.write(String(e && e.message || e), '31');
+        }
+        this.busy = false;
+        this.prompt();
     }
 
     exec (raw) {
@@ -197,17 +276,19 @@ class AstoTerminal extends React.Component {
         const {vm, theme, onChangeTheme, onSetCustomStageSize} = this.props;
 
         switch (cmd) {
+        case '':
+            break;
         case 'help':
         case '?':
-            this.append('info', HELP_LINES.join('\n'));
+            this.write(HELP_LINES.join('\n'));
             break;
         case 'clear':
         case 'cls':
-            this.setState({lines: []});
+            this.term.clear();
             break;
         case 'status': {
             const accent = ASTO_COLORS.find(c => c.id === theme.accent);
-            this.append('info', [
+            this.write([
                 '主题色: ' + (accent ? accent.name + ' (' + accent.id + ')' : theme.accent),
                 '界面模式: ' + (theme.gui === GUI_DARK ? '深色' : '浅色'),
                 '舞台尺寸: ' + this.props.customStageSize.width + ' × ' + this.props.customStageSize.height,
@@ -222,87 +303,81 @@ class AstoTerminal extends React.Component {
         case 'greenflag':
             if (vm && vm.greenFlag) {
                 vm.greenFlag();
-                this.append('ok', '已触发绿旗运行');
+                this.write('已触发绿旗运行', '32');
             } else {
-                this.append('err', 'VM 未就绪');
+                this.write('VM 未就绪', '31');
             }
             break;
         case 'stop':
             if (vm && vm.stopAll) {
                 vm.stopAll();
-                this.append('ok', '已停止全部脚本');
+                this.write('已停止全部脚本', '32');
             } else {
-                this.append('err', 'VM 未就绪');
+                this.write('VM 未就绪', '31');
             }
             break;
         case 'theme': {
             const query = args.join(' ').trim();
-            if (!query) {
-                this.append('err', '用法: theme <颜色名|ID>，例如 theme 天蓝');
-                break;
-            }
-            const q = query.toLowerCase();
-            const entry = ASTO_COLORS.find(c =>
-                c.id.toLowerCase() === q || c.name.toLowerCase() === q);
+            const entry = query && ASTO_COLORS.find(c =>
+                c.id.toLowerCase() === query.toLowerCase() ||
+                c.name.toLowerCase() === query.toLowerCase());
             if (!entry) {
-                this.append('err', '未找到主题色 "' + query + '"，输入 theme 查看色板？其实直接打开主题色菜单挑选即可。');
+                this.write('用法: theme <颜色名|ID>，例如 theme 天蓝 / theme asto-red', '31');
                 break;
             }
             const next = theme.set('accent', entry.id);
             onChangeTheme(next);
             persistTheme(next);
-            this.append('ok', '主题色已切换为 ' + entry.name + ' (' + entry.color + ')');
+            this.write('主题色已切换为 ' + entry.name + ' (' + entry.color + ')', '32');
             break;
         }
         case 'dark':
         case 'light': {
-            const gui = cmd === 'dark' ? GUI_DARK : GUI_LIGHT;
-            const next = theme.set('gui', gui);
+            const next = theme.set('gui', cmd === 'dark' ? GUI_DARK : GUI_LIGHT);
             onChangeTheme(next);
             persistTheme(next);
-            this.append('ok', '已切换为' + (cmd === 'dark' ? '深色' : '浅色') + '模式');
+            this.write('已切换为' + (cmd === 'dark' ? '深色' : '浅色') + '模式', '32');
             break;
         }
         case 'stage': {
             const w = parseInt(args[0], 10);
             const h = parseInt(args[1], 10);
             if (!w || !h || w < 100 || h < 100 || w > 4000 || h > 4000) {
-                this.append('err', '用法: stage <宽> <高>（100 ~ 4000）');
+                this.write('用法: stage <宽> <高>（100 ~ 4000）', '31');
                 break;
             }
             onSetCustomStageSize(w, h);
-            this.append('ok', '自定义舞台尺寸已设为 ' + w + ' × ' + h);
+            this.write('自定义舞台尺寸已设为 ' + w + ' × ' + h, '32');
             break;
         }
         case 'fullscreen':
             if (document.fullscreenElement) {
                 document.exitFullscreen().catch(() => {});
-                this.append('ok', '已退出全屏');
+                this.write('已退出全屏', '32');
             } else if (document.documentElement.requestFullscreen) {
                 document.documentElement.requestFullscreen().catch(() => {});
-                this.append('ok', '已请求全屏');
+                this.write('已请求全屏', '32');
             } else {
-                this.append('err', '当前环境不支持全屏');
+                this.write('当前环境不支持全屏', '31');
             }
             break;
         case 'targets':
             if (!vm || !vm.runtime || !vm.runtime.targets) {
-                this.append('err', 'VM 未就绪');
+                this.write('VM 未就绪', '31');
                 break;
             }
-            this.append('info', vm.runtime.targets.map((t, i) =>
+            this.write(vm.runtime.targets.map((t, i) =>
                 '[' + i + '] ' + (t.isStage ? '[舞台] ' : '[角色] ') + t.getName()
             ).join('\n'));
             break;
         case 'bsod':
         case 'bluescreen':
         case '蓝屏':
-            this.append('warn', '手动触发蓝屏… 按任意键返回');
-            this.setState({bsod: true});
-            busEmit('terminal:bsod');
+            this.write('正在进入报错界面…', '33');
+            this.showCrash();
             break;
         case 'reload':
-            this.append('sys', '正在重载编辑器…');
+            this.write('正在重载编辑器…', '36');
             window.location.reload();
             break;
         case 'close':
@@ -312,84 +387,49 @@ class AstoTerminal extends React.Component {
         case 'vm': {
             const expr = raw.slice(parts[0].length).trim();
             if (!expr) {
-                this.append('err', '用法: vm <JS 表达式>，例如 vm vm.runtime.targets.length');
+                this.write('用法: vm <JS 表达式>，例如 vm vm.runtime.targets.length', '31');
                 break;
             }
             try {
                 // eslint-disable-next-line no-new-func
                 const fn = new Function('vm', 'document', 'window', 'return (' + expr + ');');
                 const result = fn(vm, document, window);
-                this.append('ok', typeof result === 'string' ? result : JSON.stringify(result));
+                this.write(typeof result === 'string' ? result : JSON.stringify(result), '32');
             } catch (e) {
-                this.append('err', String(e && e.message || e));
+                this.write(String(e && e.message || e), '31');
             }
             break;
         }
         default:
-            this.append('err', '未知命令 "' + cmd + '"，输入 help 查看可用命令');
+            this.write('未知命令 "' + cmd + '"，输入 help 查看可用命令', '31');
         }
     }
 
     render () {
-        const {theme} = this.props;
-        const accent = ASTO_COLORS.find(c => c.id === theme.accent);
         return (
             <React.Fragment>
                 {this.state.open && (
                     <AstoWindow
-                        title="ASTO 终端"
+                        title="终端"
                         initialWidth={640}
-                        initialHeight={400}
-                        minWidth={420}
-                        minHeight={260}
+                        initialHeight={430}
+                        minWidth={360}
+                        minHeight={200}
                         onRequestClose={this.handleClose}
                     >
-                        <div className={styles.terminal}>
-                            <div
-                                className={styles.output}
-                                ref={el => { this.outputRef = el; }}
-                            >
-                                {this.state.lines.map(line => (
-                                    <div
-                                        key={line.id}
-                                        className={styles[line.kind]}
-                                    >
-                                        {line.text || '\u00a0'}
-                                    </div>
-                                ))}
-                            </div>
-                            <form
-                                className={styles.inputRow}
-                                onSubmit={this.handleSubmit}
-                            >
-                                <span className={styles.prompt}>ASTO&gt;</span>
-                                <input
-                                    className={styles.input}
-                                    ref={el => { this.inputRef = el; }}
-                                    value={this.state.input}
-                                    onChange={this.handleInputChange}
-                                    onKeyDown={this.handleKeyDown}
-                                    spellCheck={false}
-                                    autoComplete="off"
-                                    placeholder="输入 help 查看命令，或输入 bsod 手动蓝屏"
-                                />
-                                <button
-                                    className={styles.bsodButton}
-                                    type="button"
-                                    onClick={() => this.exec('bsod')}
-                                >
-                                    手动蓝屏
-                                </button>
-                            </form>
-                        </div>
+                        <div
+                            className={styles.terminalHost}
+                            ref={this.mountTerminal}
+                        />
                     </AstoWindow>
                 )}
-                {this.state.bsod && (
-                    <AstoBsodOverlay
-                        accentName={accent ? accent.name : theme.accent}
-                        gui={theme.gui}
-                        onDismiss={this.handleDismissBsod}
-                    />
+                {this.state.crash && (
+                    <div className={styles.crashOverlay}>
+                        <CrashMessage
+                            errorMessage="手动蓝屏：由 ASTO 终端 bsod 命令触发"
+                            onReload={this.handleDismissCrash}
+                        />
+                    </div>
                 )}
             </React.Fragment>
         );

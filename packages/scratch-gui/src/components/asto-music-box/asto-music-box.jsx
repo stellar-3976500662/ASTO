@@ -6,10 +6,10 @@ import {on as busOn} from '../../lib/asto-tools-bus';
 import AstoWindow from '../asto-window/asto-window.jsx';
 
 /**
- * ASTO 八音盒：内嵌 rsmisic 音乐站，去掉旧版音乐引擎与灵动岛。
+ * ASTO 八音盒：内嵌本地「河映星宇 ReflectStellar」单文件页面，去掉旧版音乐引擎与灵动岛。
  * 仍沿用 music:panel 事件从菜单栏打开，入口与关闭逻辑不变。
  */
-const MUSIC_SITE = 'https://rsmisic.pages.dev/';
+const MUSIC_SITE = './reflect-stellar.html';
 
 const DiscIcon = ({size}) => (
     <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

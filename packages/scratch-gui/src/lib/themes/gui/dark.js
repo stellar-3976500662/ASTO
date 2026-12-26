@@ -16,6 +16,15 @@ const guiColors = {
     'ui-black-transparent': '#ffffff26',
 
     'text-primary': '#eeeeee',
+    'ui-text-primary-transparent': '#eeeeeebf',
+
+    'motion-primary': 'var(--looks-secondary)',
+    'motion-tertiary': 'var(--looks-secondary-dark)',
+    'error-primary': '#ff8c1a',
+    'error-transparent': 'rgba(255, 140, 26, 0.18)',
+    'red-primary': '#ff5555',
+    'red-tertiary': '#d93b3b',
+    'control-primary': '#ffab19',
 
     'menu-bar-background': '#333333',
 

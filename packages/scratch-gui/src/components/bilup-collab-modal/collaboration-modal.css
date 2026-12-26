@@ -8,11 +8,11 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
 
 /* layout contants from `layout-constants.js` */
 
-.collaboration-modal_modalContent_3GC6X {
+.modalContent {
     font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
-.collaboration-modal_body_1WYHz {
+.body {
     background: var(--ui-modal-background);
     padding: 1.5rem 2.25rem;
     min-height: 150px;
@@ -24,17 +24,17 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
 /* For small screens */
 
 @media (max-height: 600px) {
-    .collaboration-modal_modalContent_3GC6X {
+    .modalContent {
         margin: 50px auto;
     }
-    .collaboration-modal_body_1WYHz {
+    .body {
         max-height: calc(100vh - 150px);
     }
 }
 
 /* Improved layout for connected state */
 
-.collaboration-modal_connectedActions_kvpLd {
+.connectedActions {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
@@ -43,53 +43,53 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     border-top: 1px solid var(--ui-black-transparent);
 }
 
-.collaboration-modal_connectedActions_kvpLd .collaboration-modal_buttonGroup_2LGNj {
+.connectedActions .buttonGroup {
     margin-top: 0;
 }
 
 /* Better visual grouping for user list */
 
-.collaboration-modal_usersSectionWrapper_1PIf3 {
+.usersSectionWrapper {
     padding: 0 1rem;
 }
 
-.collaboration-modal_usersSection_3J7uX {
+.usersSection {
     margin-bottom: 0;
 }
 
 /* Separate action buttons more clearly */
 
-.collaboration-modal_primaryActions_27FIw {
+.primaryActions {
     display: flex;
     gap: 0.75rem;
 }
 
-.collaboration-modal_secondaryActions_vvymy {
+.secondaryActions {
     display: flex;
     gap: 0.75rem;
 }
 
-.collaboration-modal_secondaryActions_vvymy .collaboration-modal_dangerButton_2Xath,
-.collaboration-modal_secondaryActions_vvymy .collaboration-modal_primaryButton_3L7_A {
+.secondaryActions .dangerButton,
+.secondaryActions .primaryButton {
     flex: 1;
 }
 
 /* Better visual feedback for sections */
 
-.collaboration-modal_sectionDivider_sDLui {
+.sectionDivider {
     height: 1px;
     background: var(--ui-black-transparent);
     margin: 1.5rem 0;
 }
 
-.collaboration-modal_privacyCardTitle_1DVm- {
+.privacyCardTitle {
     font-weight: bold;
     font-size: 0.875rem;
     color: var(--text-primary);
     margin-bottom: 0.25rem;
 }
 
-.collaboration-modal_privacyCardDesc_EtjqQ {
+.privacyCardDesc {
     font-size: 0.8125rem;
     color: var(--text-primary);
     opacity: 0.8;
@@ -98,21 +98,21 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
 /* For smaller screens/mobile */
 
 @media (max-width: 480px) {
-    .collaboration-modal_connectedActions_kvpLd {
+    .connectedActions {
         gap: 0.75rem;
     }
 
-    .collaboration-modal_usersSectionWrapper_1PIf3 {
+    .usersSectionWrapper {
         padding: 0.75rem;
     }
 
-    .collaboration-modal_joinSection_1XcTj,
-    .collaboration-modal_createSection_2jqN2 {
+    .joinSection,
+    .createSection {
         padding: 0.75rem;
     }
 }
 
-.collaboration-modal_alphaBanner_2EF3j {
+.alphaBanner {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -126,16 +126,16 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     line-height: 1.4;
 }
 
-.collaboration-modal_bannerIcon_1kDJ0 {
+.bannerIcon {
     flex-shrink: 0;
     margin-top: 0.125rem;
 }
 
-.collaboration-modal_bannerContent_1o6n7 {
+.bannerContent {
     flex: 1;
 }
 
-.collaboration-modal_privacyNotice_2_DEl {
+.privacyNotice {
     display: flex;
     align-items: flex-start;
     gap: 0.5rem;
@@ -150,12 +150,12 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     line-height: 1.4;
 }
 
-.collaboration-modal_privacyNoticeIcon_3FAWa {
+.privacyNoticeIcon {
     flex-shrink: 0;
     margin-top: 0.0625rem;
 }
 
-.collaboration-modal_content_2NXxl {
+.content {
     padding: 0;
     max-width: none;
     width: 100%;
@@ -163,32 +163,32 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     overflow-y: visible;
 }
 
-.collaboration-modal_content_2NXxl svg {
+.content svg {
     color: var(--text-primary);
 }
 
-.collaboration-modal_header_3KVtt {
+.header {
     display: flex;
     align-items: center;
     margin-bottom: 1rem;
     padding-left: 1rem;
 }
 
-.collaboration-modal_headerIcon_3DUhi {
+.headerIcon {
     width: 24px;
     height: 24px;
     margin-right: 0.75rem;
     color: var(--text-primary);
 }
 
-.collaboration-modal_headerText_2rQnY {
+.headerText {
     font-size: 1.125rem;
     font-weight: bold;
     color: var(--text-primary);
     margin: 0;
 }
 
-.collaboration-modal_description_16DCP {
+.description {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -199,19 +199,19 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     font-size: 0.875rem;
 }
 
-.collaboration-modal_form_1s8Zj {
+.form {
     margin-bottom: 1rem;
 }
 
-.collaboration-modal_inputGroup_3BdxX {
+.inputGroup {
     margin-bottom: 1rem;
 }
 
-.collaboration-modal_roomActions_Nl06Q {
+.roomActions {
     margin-top: 1rem;
 }
 
-.collaboration-modal_editUsernameButton_19dYK {
+.editUsernameButton {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -225,35 +225,35 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     flex-shrink: 0;
 }
 
-.collaboration-modal_editUsernameButton_19dYK:hover {
+.editUsernameButton:hover {
     background: var(--ui-black-transparent);
 }
 
-.collaboration-modal_editUsernameButton_19dYK:active {
+.editUsernameButton:active {
     background: var(--badge-border);
 }
 
-.collaboration-modal_joinSection_1XcTj {
+.joinSection {
     padding: 1rem;
     border-radius: 0.5rem;
 }
 
-.collaboration-modal_joinSection_1XcTj .collaboration-modal_sectionTitle_zCNDk {
+.joinSection .sectionTitle {
     margin: 0 0 1rem 0;
     font-size: 1rem;
     font-weight: bold;
     color: var(--text-primary);
 }
 
-.collaboration-modal_joinSection_1XcTj .collaboration-modal_inputGroup_3BdxX {
+.joinSection .inputGroup {
     margin-bottom: 1rem;
 }
 
-.collaboration-modal_joinSection_1XcTj .collaboration-modal_primaryButton_3L7_A {
+.joinSection .primaryButton {
     width: 100%;
 }
 
-.collaboration-modal_joinError_2hODZ {
+.joinError {
     margin-top: 1rem;
     padding: 0.75rem;
     background: var(--error-transparent);
@@ -263,30 +263,30 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     font-size: 0.875rem;
 }
 
-.collaboration-modal_createSection_2jqN2 {
+.createSection {
     padding: 1rem;
     border-radius: 0.5rem;
 }
 
-.collaboration-modal_createSection_2jqN2 .collaboration-modal_sectionTitle_zCNDk {
+.createSection .sectionTitle {
     margin: 0 0 0.75rem 0;
     font-size: 1rem;
     font-weight: bold;
     color: var(--text-primary);
 }
 
-.collaboration-modal_createDescription_1pZkf {
+.createDescription {
     margin-bottom: 1rem;
     color: var(--text-primary);
     line-height: 1.4;
     font-size: 0.875rem;
 }
 
-.collaboration-modal_createSection_2jqN2 .collaboration-modal_secondaryButton_J-4Vh {
+.createSection .secondaryButton {
     width: 100%;
 }
 
-.collaboration-modal_label_i2L5K {
+.label {
     display: block;
     margin-bottom: 0.5rem;
     font-weight: bold;
@@ -294,7 +294,7 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     font-size: 0.875rem;
 }
 
-.collaboration-modal_input_2lVR3 {
+.input {
     width: 100%;
     padding: 0.75rem 1rem;
     border: 1px solid var(--ui-black-transparent);
@@ -309,21 +309,21 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     min-height: 2.75rem;
 }
 
-.collaboration-modal_input_2lVR3:focus {
+.input:focus {
     outline: none;
     border-color: var(--looks-secondary);
     box-shadow: 0 0 0 2px var(--looks-transparent);
 }
 
-.collaboration-modal_buttonGroup_2LGNj {
+.buttonGroup {
     display: flex;
     gap: 0.75rem;
     margin-top: 1.5rem;
 }
 
-.collaboration-modal_primaryButton_3L7_A,
-.collaboration-modal_secondaryButton_J-4Vh,
-.collaboration-modal_dangerButton_2Xath {
+.primaryButton,
+.secondaryButton,
+.dangerButton {
     flex: 1;
     border: none;
     padding: 0.75rem 1rem;
@@ -338,47 +338,47 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     box-sizing: border-box;
 }
 
-.collaboration-modal_primaryButton_3L7_A {
+.primaryButton {
     background: var(--looks-secondary);
     color: white;
 }
 
-.collaboration-modal_primaryButton_3L7_A:hover:not(:disabled) {
+.primaryButton:hover:not(:disabled) {
     background: var(--looks-secondary-dark);
 }
 
-.collaboration-modal_primaryButton_3L7_A:disabled {
+.primaryButton:disabled {
     opacity: 0.6;
     cursor: not-allowed;
 }
 
-.collaboration-modal_secondaryButton_J-4Vh {
+.secondaryButton {
     background: transparent;
     color: var(--text-primary);
     border: 1px solid var(--ui-black-transparent);
 }
 
-.collaboration-modal_secondaryButton_J-4Vh:hover {
+.secondaryButton:hover {
     background: var(--ui-black-transparent);
     border-color: var(--looks-secondary);
 }
 
-.collaboration-modal_dangerButton_2Xath {
+.dangerButton {
     background: var(--red-primary);
     color: white;
 }
 
-.collaboration-modal_dangerButton_2Xath:hover {
+.dangerButton:hover {
     background: var(--red-tertiary);
 }
 
-.collaboration-modal_buttonIcon_3n-LW {
+.buttonIcon {
     width: 16px;
     height: 16px;
     filter: var(--filter-icon-white);
 }
 
-.collaboration-modal_error_1pJx_ {
+.error {
     margin-top: 1rem;
     padding: 0.75rem;
     background: var(--error-transparent);
@@ -388,7 +388,7 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     font-size: 0.875rem;
 }
 
-.collaboration-modal_connecting_1ZT00 {
+.connecting {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -397,43 +397,43 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     text-align: center;
 }
 
-.collaboration-modal_spinner_314xi {
+.spinner {
     width: 32px;
     height: 32px;
     border: 3px solid var(--ui-black-transparent);
     border-top: 3px solid var(--looks-secondary);
     border-radius: 50%;
-    animation: collaboration-modal_spin_289DT 1s linear infinite;
+    animation: spin 1s linear infinite;
     margin-bottom: 1rem;
 }
 
-@keyframes collaboration-modal_spin_289DT {
+@keyframes spin {
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
 }
 
-.collaboration-modal_connectedInfo_1ehVp {
+.connectedInfo {
     margin-bottom: 1.5rem;
     padding-left: 1rem;
 }
 
-.collaboration-modal_status_3U-t3 {
+.status {
     display: flex;
     align-items: center;
     color: var(--text-primary);
     font-size: 0.875rem;
 }
 
-.collaboration-modal_statusIndicator_2psnp {
+.statusIndicator {
     width: 8px;
     height: 8px;
     border-radius: 50%;
     background: var(--control-primary);
     margin-right: 0.5rem;
-    animation: collaboration-modal_pulse_3ZiH2 2s infinite;
+    animation: pulse 2s infinite;
 }
 
-@keyframes collaboration-modal_pulse_3ZiH2 {
+@keyframes pulse {
     0% {
         opacity: 1;
         transform: scale(1);
@@ -448,23 +448,23 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     }
 }
 
-.collaboration-modal_usersSection_3J7uX {
+.usersSection {
     margin-bottom: 1.5rem;
 }
 
-.collaboration-modal_sectionTitle_zCNDk {
+.sectionTitle {
     margin: 0 0 1rem 0;
     font-size: 1rem;
     font-weight: bold;
     color: var(--text-primary);
 }
 
-.collaboration-modal_usersList_1-07X {
+.usersList {
     max-height: 200px;
     overflow-y: auto;
 }
 
-.collaboration-modal_userItem_2z0E5 {
+.userItem {
     display: flex;
     align-items: center;
     padding: 0.75rem;
@@ -474,15 +474,15 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     transition: background-color 0.2s;
 }
 
-.collaboration-modal_currentUser_EUsYm {
+.currentUser {
     background: var(--looks-transparent);
 }
 
-.collaboration-modal_userIcon_2dkXW {
+.userIcon {
     position: relative;
 }
 
-.collaboration-modal_avatar_1pgm_ {
+.avatar {
     width: 24px;
     height: 24px;
     margin-right: 0.75rem;
@@ -492,19 +492,19 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     flex-shrink: 0;
 }
 
-.collaboration-modal_description_16DCP .collaboration-modal_avatar_1pgm_ {
+.description .avatar {
     margin-right: 0;
 }
 
-.collaboration-modal_userIcon_2dkXW > svg,
-.collaboration-modal_userIcon_2dkXW svg {
+.userIcon > svg,
+.userIcon svg {
     width: 20px;
     height: 20px;
     margin-right: 0.75rem;
     color: var(--text-primary);
 }
 
-.collaboration-modal_username_2WuCX {
+.username {
     flex: 1;
     font-weight: bold;
     color: var(--text-primary);
@@ -514,7 +514,7 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     font-size: 0.875rem;
 }
 
-.collaboration-modal_userActivity_3sce4 {
+.userActivity {
     flex: 1 1 auto;
     min-width: 0;
     font-weight: normal;
@@ -525,7 +525,7 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     text-overflow: ellipsis;
 }
 
-.collaboration-modal_hostBadge_1JOBu {
+.hostBadge {
     background: var(--motion-primary);
     color: white;
     padding: 0.125rem 0.375rem;
@@ -535,7 +535,7 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     text-transform: uppercase;
 }
 
-.collaboration-modal_youBadge_2wCmE {
+.youBadge {
     background: var(--looks-secondary);
     color: white;
     padding: 0.125rem 0.375rem;
@@ -545,7 +545,7 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     text-transform: uppercase;
 }
 
-.collaboration-modal_kickButton_34r1k {
+.kickButton {
     background: var(--red-primary);
     color: white;
     border: none;
@@ -561,24 +561,24 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     font-weight: bold;
 }
 
-.collaboration-modal_kickButton_34r1k:hover {
+.kickButton:hover {
     background: var(--red-tertiary);
 }
 
-.collaboration-modal_kickIcon_3pcfD {
+.kickIcon {
     width: 12px;
     height: 12px;
 }
 
 /* Privacy selector styles */
 
-.collaboration-modal_privacySelector_1VmWY {
+.privacySelector {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
 }
 
-.collaboration-modal_privacyOption_gJBf_ {
+.privacyOption {
     display: block;
     width: 100%;
     text-align: left;
@@ -591,31 +591,31 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.collaboration-modal_privacyOption_gJBf_:hover {
+.privacyOption:hover {
     border-color: color-mix(in srgb, var(--looks-secondary) 50%, transparent);
 }
 
-.collaboration-modal_privacyOptionActive_1jPud {
+.privacyOptionActive {
     border-color: var(--looks-secondary);
     background: var(--looks-transparent);
 }
 
 /* Join requests styles */
 
-.collaboration-modal_requestsSection_tZ0Qk {
+.requestsSection {
     margin-top: 1.5rem;
     padding: 1.5rem 1rem 0 1rem;
     border-top: 1px solid var(--ui-black-transparent);
 }
 
-.collaboration-modal_requestsList_cKsgN {
+.requestsList {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
     margin-top: 0.75rem;
 }
 
-.collaboration-modal_requestItem_2KUD1 {
+.requestItem {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -625,19 +625,19 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     border-radius: 0.5rem;
 }
 
-.collaboration-modal_requesterInfo_Psa7q {
+.requesterInfo {
     display: flex;
     align-items: center;
     gap: 0.5rem;
 }
 
-.collaboration-modal_requestActions_1iEhi {
+.requestActions {
     display: flex;
     gap: 0.5rem;
 }
 
-.collaboration-modal_approveButton_2J0_1,
-.collaboration-modal_denyButton_xvmQR {
+.approveButton,
+.denyButton {
     color: white;
     border: none;
     padding: 0.5rem 1rem;
@@ -649,25 +649,25 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     font-size: 0.75rem;
 }
 
-.collaboration-modal_approveButton_2J0_1 {
+.approveButton {
     background: var(--looks-secondary);
 }
 
-.collaboration-modal_approveButton_2J0_1:hover:not(:disabled) {
+.approveButton:hover:not(:disabled) {
     background: var(--looks-secondary-dark);
 }
 
-.collaboration-modal_denyButton_xvmQR {
+.denyButton {
     background: var(--red-primary);
 }
 
-.collaboration-modal_denyButton_xvmQR:hover:not(:disabled) {
+.denyButton:hover:not(:disabled) {
     background: var(--red-tertiary);
 }
 
 /* Room privacy settings */
 
-.collaboration-modal_privacySection_gb15c {
+.privacySection {
     margin-top: 1.5rem;
     padding: 1.5rem 1rem 0 1rem;
     border-top: 1px solid var(--ui-black-transparent);
@@ -675,7 +675,7 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
 
 /* Settings button */
 
-.collaboration-modal_settingsButton_2b27L {
+.settingsButton {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -689,18 +689,18 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     margin-left: auto;
 }
 
-.collaboration-modal_settingsButton_2b27L:hover {
+.settingsButton:hover {
     background: var(--badge-border);
     border-color: var(--ui-black-transparent);
 }
 
-.collaboration-modal_settingsButton_2b27L:active {
+.settingsButton:active {
     background: var(--ui-black-transparent);
 }
 
 /* Close button */
 
-.collaboration-modal_closeButton_3Ou6O {
+.closeButton {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -714,30 +714,30 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     margin-left: auto;
 }
 
-.collaboration-modal_closeButton_3Ou6O:hover {
+.closeButton:hover {
     background: var(--badge-border);
 }
 
-.collaboration-modal_closeButton_3Ou6O:active {
+.closeButton:active {
     background: var(--ui-black-transparent);
 }
 
 /* Settings section */
 
-.collaboration-modal_settingsSection_2iFZe {
+.settingsSection {
     margin-top: 1.5rem;
     padding-left: 1rem;
 }
 
-.collaboration-modal_settingsSection_2iFZe .collaboration-modal_sectionTitle_zCNDk {
+.settingsSection .sectionTitle {
     margin-bottom: 1.5rem;
 }
 
-.collaboration-modal_settingsSection_2iFZe .collaboration-modal_inputGroup_3BdxX {
+.settingsSection .inputGroup {
     margin-bottom: 1.25rem;
 }
 
-.collaboration-modal_settingsSection_2iFZe .collaboration-modal_checkboxLabel_3_Q1j {
+.settingsSection .checkboxLabel {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -746,7 +746,7 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     color: var(--text-primary);
 }
 
-.collaboration-modal_settingsSection_2iFZe .collaboration-modal_checkbox_3wtUk {
+.settingsSection .checkbox {
     width: 1rem;
     height: 1rem;
     cursor: pointer;
@@ -755,7 +755,7 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
 
 /* Settings actions */
 
-.collaboration-modal_settingsActions_3Xcfg {
+.settingsActions {
     display: flex;
     gap: 0.75rem;
     margin-top: 2rem;
@@ -763,7 +763,7 @@ e.g. STAGE_DIMENSION_DEFAULTS in lib/utils/screen.js */
     border-top: 1px solid var(--ui-black-transparent);
 }
 
-.collaboration-modal_settingsActions_3Xcfg .collaboration-modal_secondaryButton_J-4Vh,
-.collaboration-modal_settingsActions_3Xcfg .collaboration-modal_primaryButton_3L7_A {
+.settingsActions .secondaryButton,
+.settingsActions .primaryButton {
     flex: 1;
 }

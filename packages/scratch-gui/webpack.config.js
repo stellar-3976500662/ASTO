@@ -71,7 +71,10 @@ const base = {
         symlinks: false,
         alias: {
             'text-encoding$': path.resolve(__dirname, 'src/lib/tw-text-encoder'),
-            'scratch-render-fonts$': path.resolve(__dirname, 'src/lib/tw-scratch-render-fonts')
+            'scratch-render-fonts$': path.resolve(__dirname, 'src/lib/tw-scratch-render-fonts'),
+            // xterm 6 的 .mjs 用了 webpack 4 不支持的语法，指向 CommonJS 构建
+            '@xterm/xterm$': require.resolve('@xterm/xterm/lib/xterm.js'),
+            '@xterm/addon-fit$': require.resolve('@xterm/addon-fit/lib/addon-fit.js')
         }
     },
     module: {
@@ -82,7 +85,9 @@ const base = {
                 path.resolve(__dirname, 'src'),
                 /node_modules[\\/]scratch-[^\\/]+[\\/]src/,
                 /node_modules[\\/]pify/,
-                /node_modules[\\/]@vernier[\\/]godirect/
+                /node_modules[\\/]@vernier[\\/]godirect/,
+                // xterm 使用可选链等现代语法，交给 babel 转译以兼容 webpack 4
+                /node_modules[\\/]@xterm[\\/]/
             ],
             options: {
                 // Explicitly disable babelrc so we don't catch various config
@@ -96,7 +101,34 @@ const base = {
             }
         },
         {
+            // @xterm/xterm 的样式由 xterm 自身的 DOM 类名驱动，不能经过 CSS Modules 哈希
             test: /\.css$/,
+            include: /node_modules[\\/]@xterm[\\/]/,
+            use: [{
+                loader: 'style-loader'
+            }, {
+                loader: 'css-loader',
+                options: {
+                    modules: false,
+                    importLoaders: 1
+                }
+            }, {
+                loader: 'postcss-loader',
+                options: {
+                    ident: 'postcss',
+                    plugins: function () {
+                        return [
+                            postcssImport,
+                            postcssVars,
+                            autoprefixer
+                        ];
+                    }
+                }
+            }]
+        },
+        {
+            test: /\.css$/,
+            exclude: /node_modules[\\/]@xterm[\\/]/,
             use: [{
                 loader: 'style-loader'
             }, {

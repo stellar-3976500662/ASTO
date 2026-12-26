@@ -7,8 +7,7 @@ import {on as busOn} from '../../lib/asto-tools-bus';
 import AddonHooks from '../../addons/hooks.js';
 import CollabService from '../../lib/bilup-collab/core';
 import {describeActivity} from '../../lib/bilup-collab/helpers';
-import styles from './collaboration-modal-styles';
-import './collaboration-modal.css';
+import styles from './collaboration-modal.css';
 
 const USER_KEY = 'asto:collab:username';
 const SERVER_KEY = 'asto:collab:server-config';

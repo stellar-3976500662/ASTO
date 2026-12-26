@@ -155,7 +155,7 @@ class AstoWindow extends React.Component {
 
     /* ---------------- 几何层 ---------------- */
 
-    /** 只写发生变化的样式，避免拖动时无意义的 DOM 写入 */
+    /** 只写发生变化的样式；DOM 尚未写入时即使数值未变也必须落盘，避免被内容撑开 */
     commitRect (patch) {
         const el = this.windowRef.current;
         if (!el) return;
@@ -167,7 +167,7 @@ class AstoWindow extends React.Component {
         ];
         for (let i = 0; i < keys.length; i++) {
             const [k, css] = keys[i];
-            if (k in patch && patch[k] !== this.rect[k]) {
+            if (k in patch && (patch[k] !== this.rect[k] || !el.style[css])) {
                 this.rect[k] = patch[k];
                 el.style[css] = `${patch[k]}px`;
             }
@@ -179,10 +179,12 @@ class AstoWindow extends React.Component {
         const step = 30;
         const margin = 20;
         const top = 40; // 让开 32px 菜单栏
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        const w = Math.min(this.rect.w, vw - margin * 2);
-        const h = Math.min(this.rect.h, vh - top - margin);
+        const vw = document.documentElement.clientWidth || window.innerWidth;
+        const vh = document.documentElement.clientHeight || window.innerHeight;
+        const minW = Math.min(this.props.minWidth || 400, vw - margin * 2);
+        const minH = Math.min(this.props.minHeight || 300, vh - top - margin);
+        const w = Math.max(minW, Math.min(this.rect.w, vw - margin * 2));
+        const h = Math.max(minH, Math.min(this.rect.h, vh - top - margin));
         const maxX = Math.max(margin, vw - w - margin);
         const maxY = Math.max(top, vh - h - margin);
         const prev = getLastWindowRect();
@@ -392,7 +394,8 @@ class AstoWindow extends React.Component {
                 transition: 'none', willChange: 'transform'},
             {transform: 'translate(0, 0) scale(1, 1)',
                 transition: `transform ${ANIM.rect}ms cubic-bezier(0.22, 1, 0.36, 1)`},
-            ANIM.rect
+            ANIM.rect,
+            () => this.commitRect(to)
         );
     }
 
@@ -475,11 +478,13 @@ class AstoWindow extends React.Component {
         this.clearAnim();
         const from = {...this.rect};
         this.savedRect = from;
+        const vw = document.documentElement.clientWidth || window.innerWidth;
+        const vh = document.documentElement.clientHeight || window.innerHeight;
         const to = {
             x: 0,
             y: MENU_BAR_HEIGHT,
-            w: window.innerWidth,
-            h: window.innerHeight - MENU_BAR_HEIGHT
+            w: vw,
+            h: Math.max(0, vh - MENU_BAR_HEIGHT)
         };
         this.setState({maximized: true});
         this.commitRect(to);
@@ -497,8 +502,8 @@ class AstoWindow extends React.Component {
         const from = {
             x: 0,
             y: MENU_BAR_HEIGHT,
-            w: window.innerWidth,
-            h: window.innerHeight - MENU_BAR_HEIGHT
+            w: document.documentElement.clientWidth || window.innerWidth,
+            h: Math.max(0, (document.documentElement.clientHeight || window.innerHeight) - MENU_BAR_HEIGHT)
         };
         this.setState({maximized: false});
         this.commitRect(saved);

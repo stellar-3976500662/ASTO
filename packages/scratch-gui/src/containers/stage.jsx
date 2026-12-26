@@ -71,11 +71,11 @@ class Stage extends React.Component {
         };
         if (this.props.vm.renderer) {
             this.renderer = this.props.vm.renderer;
-            this.canvas = this.renderer.canvas;
+            this.glCanvas = this.renderer.canvas;
         } else {
-            this.canvas = document.createElement('canvas');
+            this.glCanvas = document.createElement('canvas');
             this.renderer = new Renderer(
-                this.canvas,
+                this.glCanvas,
                 -this.props.customStageSize.width / 2,
                 this.props.customStageSize.width / 2,
                 -this.props.customStageSize.height / 2,
@@ -98,6 +98,16 @@ class Stage extends React.Component {
 
             // tw: handle changes to high quality pen
             this.props.vm.renderer.on('UseHighQualityRenderChanged', this.props.onHighQualityPenChanged);
+        }
+
+        // ASTO: WebGL 画布只作离屏渲染目标，DOM 中显示的是 CPU 位图 2D 画布。
+        // 关 GPU 后的软件合成器会把弹窗标题栏像素错误铺进 WebGL 纹理层留下的
+        // 损伤矩形，松手后仍残留；2D 画布由 Skia 按整层位图精确合成，不经过
+        // WebGL 纹理交换路径，从根本上消除弹窗扫过舞台的拖影/残影。
+        this.canvas = document.createElement('canvas');
+        this.canvas.getContext('2d', {alpha: false});
+        if (this.renderer.setMirrorCanvas) {
+            this.renderer.setMirrorCanvas(this.canvas);
         }
         this.props.vm.attachV2BitmapAdapter(new V2BitmapAdapter());
     }

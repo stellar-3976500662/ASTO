@@ -14,8 +14,7 @@
     border: $stage-standard-border-width solid $ui-black-transparent;
     overflow: hidden;
 
-    /* ASTO: 舞台本体给白底。canvas 是 alpha:true，合成器偶尔丢掉一帧时，
-       露出来的必须是舞台本该有的白色，而不是窗口底色或黑块。 */
+    /* ASTO: 舞台本体给白底，显示画布尚未同步首帧时兜底不露黑块。 */
     background-color: #fff;
 
     /* Allow custom touch handling to prevent scrolling on Edge */
@@ -51,7 +50,7 @@
     display: block;
     /* 去掉 inline 元素基线留白，避免 canvas 下方多出几像素缝隙 */
     line-height: 0;
-    /* 白底兜底：canvas 是 alpha:true，某一帧被合成器丢掉时露白而不是露黑 */
+    /* 白底兜底：显示画布尚未同步首帧时露白而不是露黑 */
     background-color: #fff;
     /* 宿主尺寸跟随舞台内联尺寸平滑缩放 */
     transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1),

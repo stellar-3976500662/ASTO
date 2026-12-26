@@ -393,7 +393,9 @@ class RenderWebGL extends EventEmitter {
      * @returns {HTMLCanvasElement} the canvas of the WebGL rendering context associated with this renderer.
      */
     get canvas () {
-        return this._gl && this._gl.canvas;
+        // ASTO: 有 2D 显示镜像时对外暴露显示画布，让截图、录制、坐标计算拿到
+        // 与屏幕一致的元素；内部渲染仍用 this._gl.canvas。
+        return this._mirrorCanvas || (this._gl && this._gl.canvas);
     }
 
     /**
@@ -420,6 +422,7 @@ class RenderWebGL extends EventEmitter {
             // Resizing the canvas causes it to be cleared, so redraw it.
             this.dirty = true;
             this.draw();
+            this._syncMirror();
         }
 
     }
@@ -980,6 +983,41 @@ class RenderWebGL extends EventEmitter {
             // We need to make sure to always render next frame so that private skins
             // that were skipped this frame will become visible again shortly.
             this.dirty = true;
+        }
+        this._syncMirror();
+    }
+
+    /**
+     * ASTO: 把 WebGL 画布镜像到一颗挂在 DOM 上的 2D 画布。
+     *
+     * 关闭 GPU 走软件合成时，WebGL canvas 作为独立纹理层参与合成；弹窗图层扫过
+     * 舞台会让软件合成器的损伤矩形算错，把弹窗标题栏的像素一行行铺进舞台区域，
+     * 且松手后不再恢复（即使重绘 WebGL 也未必触发那块 tile 重拷）。
+     * WebGL 画布离屏只负责渲染，DOM 中只放 CPU 位图 2D 画布：每次绘制后同步
+     * 一帧完整像素，2D 画布的整层标脏由 Skia 精确处理，不再有可被污染的纹理层。
+     * @param {HTMLCanvasElement} canvas - DOM 中显示用的 2D 画布
+     */
+    setMirrorCanvas (canvas) {
+        this._mirrorCanvas = canvas || null;
+        this._mirrorCtx = canvas ? canvas.getContext('2d', {alpha: false}) : null;
+        if (this._mirrorCanvas && this._gl && this._gl.canvas) {
+            this._mirrorCanvas.width = this._gl.canvas.width;
+            this._mirrorCanvas.height = this._gl.canvas.height;
+            this._syncMirror();
+        }
+    }
+
+    /** ASTO: 同步一次完整帧到显示画布（只在 WebGL 实际绘制后调用） */
+    _syncMirror () {
+        if (!this._mirrorCtx || !this._gl || !this._gl.canvas) return;
+        const src = this._gl.canvas;
+        const dst = this._mirrorCanvas;
+        if (dst.width !== src.width || dst.height !== src.height) {
+            dst.width = src.width;
+            dst.height = src.height;
+        }
+        if (src.width > 0 && src.height > 0) {
+            this._mirrorCtx.drawImage(src, 0, 0);
         }
     }
 

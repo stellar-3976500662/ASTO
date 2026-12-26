@@ -48,19 +48,16 @@
     justify-content: center;
 }
 
-/* ASTO: 菜单栏最右侧纯粗体文本 LOGO */
+/* ASTO: 菜单栏最右侧品牌 LOGO（LOGO2.svg，颜色跟随当前主题） */
 .asto-logo {
-    font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
-    font-size: 1.1rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    line-height: 1;
+    display: block;
+    height: 1.35rem;
+    width: auto;
     color: inherit;
-    margin: 0 0.6rem;
+    margin: 0 0.55rem;
     flex: 0 0 auto;
     align-self: center;
     user-select: none;
-    white-space: nowrap;
 }
 .inactive {
     opacity: 0;

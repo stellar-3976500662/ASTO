@@ -16,7 +16,7 @@
       (function () {
         let theme = localStorage.getItem('tw:theme');
         if (theme === null) {
-          theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          theme = 'dark';
         }
         document.body.setAttribute('splash-theme', theme);
       })();

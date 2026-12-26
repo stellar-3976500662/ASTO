@@ -88,6 +88,7 @@ import {setFileHandle} from '../../reducers/tw.js';
 
 import collectMetadata from '../../lib/collect-metadata';
 
+import AstoLogo from './asto-logo.jsx';
 import styles from './menu-bar.css';
 
 import helpIcon from '../../lib/assets/icon--tutorials.svg';
@@ -1159,7 +1160,7 @@ class MenuBar extends React.Component {
 
                 {aboutButton}
 
-                <span className={styles.astoLogo}>ASTO</span>
+                <AstoLogo className={styles.astoLogo} />
 
                 {shell && (
                     <div className={styles.windowControls}>

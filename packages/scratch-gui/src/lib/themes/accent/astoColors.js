@@ -113,8 +113,8 @@ for (const entry of ASTO_COLORS) {
     ASTO_ACCENTS[entry.id] = makeAccent(entry);
 }
 
-// 默认主题色：红色
-const ASTO_DEFAULT = 'asto-red';
+// 默认主题色：天蓝
+const ASTO_DEFAULT = 'asto-yilan';
 
 export {
     ASTO_COLORS,

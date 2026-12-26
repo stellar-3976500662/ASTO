@@ -25,7 +25,7 @@ const ACCENT_MAP = {
     // ASTO: 几十种主题色（纯色/渐变/徽章）
     ...ASTO_ACCENTS
 };
-// ASTO: 默认主题色为红色
+// ASTO: 默认主题色为天蓝
 const ACCENT_DEFAULT = ASTO_DEFAULT;
 
 const GUI_LIGHT = 'light';
@@ -34,7 +34,8 @@ const GUI_MAP = {
     [GUI_LIGHT]: guiLight,
     [GUI_DARK]: guiDark
 };
-const GUI_DEFAULT = GUI_LIGHT;
+// ASTO: 初次进入默认深色模式
+const GUI_DEFAULT = GUI_DARK;
 
 const BLOCKS_THREE = 'three';
 const BLOCKS_DARK = 'dark';
@@ -89,6 +90,7 @@ class Theme {
         this.blocks = Object.prototype.hasOwnProperty.call(BLOCKS_MAP, blocks) ? blocks : BLOCKS_DEFAULT;
     }
 
+    static default = new Theme(ACCENT_DEFAULT, GUI_DEFAULT, BLOCKS_DEFAULT);
     static light = new Theme(ACCENT_DEFAULT, GUI_LIGHT, BLOCKS_DEFAULT);
     static dark = new Theme(ACCENT_DEFAULT, GUI_DARK, BLOCKS_DEFAULT);
     static highContrast = new Theme(ACCENT_DEFAULT, GUI_DEFAULT, BLOCKS_HIGH_CONTRAST);

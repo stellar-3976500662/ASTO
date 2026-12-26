@@ -18,9 +18,16 @@ import {
 } from '../reducers/color-picker';
 
 import {setHighQualityPenState} from '../reducers/tw';
+import {subscribeActiveCount} from '../lib/asto-window-registry';
 
 const colorPickerRadius = 20;
 const dragThreshold = 3; // Same as the block drag threshold
+// 关闭 GPU 走软件合成时，弹窗图层扫过静止的 WebGL 画布会留下横向条纹残影。
+// 只有在有弹窗打开时维持补绘：指针活动/动画期间每帧重绘，静止时低频保险重绘，
+// 弹窗全关后再补若干帧收尾；无任何弹窗时循环完全停止，零开销。
+const REDRAW_TAIL_FRAMES = 18;
+const IDLE_REDRAW_STRIDE = 8;
+const MOTION_GRACE_MS = 160;
 
 class Stage extends React.Component {
     constructor (props) {
@@ -43,8 +50,16 @@ class Stage extends React.Component {
             'setDragCanvas',
             'clearDragCanvas',
             'drawDragCanvas',
-            'positionDragCanvas'
+            'positionDragCanvas',
+            'onActiveWindowCount',
+            'markStageMotion',
+            'redrawLoop'
         ]);
+        this.popupCount = 0;
+        this.motionUntil = 0;
+        this.redrawRaf = null;
+        this.redrawTail = 0;
+        this.idleTick = 0;
         this.state = {
             mouseDownTimeoutId: null,
             mouseDownPosition: null,
@@ -92,6 +107,10 @@ class Stage extends React.Component {
         this.updateRect();
         this.renderer.resize(this.rect.width, this.rect.height);
         this.props.vm.runtime.addListener('QUESTION', this.questionListener);
+        this.unsubActiveCount = subscribeActiveCount(this.onActiveWindowCount);
+        window.addEventListener('pointerdown', this.markStageMotion, true);
+        window.addEventListener('pointermove', this.markStageMotion, true);
+        window.addEventListener('pointerup', this.markStageMotion, true);
     }
 
     shouldComponentUpdate (nextProps, nextState) {
@@ -119,8 +138,66 @@ class Stage extends React.Component {
         this.detachMouseEvents(this.canvas);
         this.detachRectEvents();
         this.stopColorPickingLoop();
+        if (this.unsubActiveCount) this.unsubActiveCount();
+        window.removeEventListener('pointerdown', this.markStageMotion, true);
+        window.removeEventListener('pointermove', this.markStageMotion, true);
+        window.removeEventListener('pointerup', this.markStageMotion, true);
+        if (this.redrawRaf !== null) {
+            cancelAnimationFrame(this.redrawRaf);
+            this.redrawRaf = null;
+        }
+        this.popupCount = 0;
+        this.redrawTail = 0;
         this.props.vm.runtime.removeListener('QUESTION', this.questionListener);
     }
+
+    /**
+     * 弹窗数量变化：有弹窗时唤醒补绘，全部关闭后靠尾帧自然收尾
+     * @param {number} count - 当前打开的弹窗数
+     */
+    onActiveWindowCount (count) {
+        this.popupCount = count;
+        if (count > 0) {
+            this.redrawTail = 0;
+            this.motionUntil = performance.now() + MOTION_GRACE_MS;
+            if (this.redrawRaf === null) this.redrawLoop();
+        } else {
+            this.redrawTail = REDRAW_TAIL_FRAMES;
+            if (this.redrawRaf === null) this.redrawLoop();
+        }
+    }
+
+    /** 指针活动（拖动弹窗、缩放、开关动画）期间标记需要逐帧补绘 */
+    markStageMotion () {
+        if (this.popupCount === 0) return;
+        this.motionUntil = performance.now() + MOTION_GRACE_MS;
+        this.redrawTail = 0;
+        if (this.redrawRaf === null) this.redrawLoop();
+    }
+
+    /**
+     * 向合成器重新提交一帧完整的 WebGL 画面，冲掉弹窗图层扫过留下的残影。
+     * renderer.draw() 受 dirty 门控，静止时不会绘制；必须走 forceDraw()。
+     */
+    redrawLoop () {
+        this.redrawRaf = requestAnimationFrame(() => {
+            this.redrawRaf = null;
+            const moving = this.popupCount > 0 && performance.now() < this.motionUntil;
+            const shouldDraw = moving ||
+                (this.popupCount > 0 && (this.idleTick++ % IDLE_REDRAW_STRIDE === 0)) ||
+                this.redrawTail > 0;
+            if (shouldDraw && this.renderer && this.renderer.forceDraw) {
+                this.renderer.forceDraw();
+            }
+            if (this.popupCount > 0) {
+                this.redrawLoop();
+            } else if (this.redrawTail > 0) {
+                this.redrawTail -= 1;
+                this.redrawLoop();
+            }
+        });
+    }
+
     questionListener (question) {
         this.setState({question: question});
     }

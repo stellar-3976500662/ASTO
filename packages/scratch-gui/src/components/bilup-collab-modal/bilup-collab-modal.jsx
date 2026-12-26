@@ -5,7 +5,7 @@ import {injectIntl, intlShape} from 'react-intl';
 import AstoWindow from '../asto-window/asto-window.jsx';
 import {on as busOn} from '../../lib/asto-tools-bus';
 import AddonHooks from '../../addons/hooks.js';
-import getCollabService from '../../lib/bilup-collab/core';
+import CollabService from '../../lib/bilup-collab/core';
 import {describeActivity} from '../../lib/bilup-collab/helpers';
 import styles from './collaboration-modal-styles';
 import './collaboration-modal.css';
@@ -94,7 +94,7 @@ Icon.propTypes = {kind: PropTypes.string, size: PropTypes.number, className: Pro
 class BilupCollabModal extends React.Component {
     constructor (props) {
         super(props);
-        this.service = getCollabService();
+        this.service = CollabService.getInstance();
         const urlRoom = typeof window !== 'undefined'
             ? new URLSearchParams(window.location.search).get('room')
             : null;
